@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lire et compter à 6-7 ans</title>
+<style>
+:root{--bg:#F2F6FB;--grid:#D9E4F1;--ink:#1F2A44;--soft:#52607C;--card:#FFFFFF;--red:#C8372D;--sun:#F2B632;--line:#C9D6E6;--ok:#2E7D5B;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#141B2B;--grid:#1E2840;--ink:#EAF0FA;--soft:#A5B2CB;--card:#1B2438;--red:#FF7468;--sun:#F2B632;--line:#34415E;--ok:#6FCF9F}}
+*{box-sizing:inherit}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;background:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:28px 28px;color:var(--ink);font:18px/1.6 "Atkinson Hyperlegible","Segoe UI",system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+h1,h2,h3{font-family:"Fredoka","Trebuchet MS",system-ui,sans-serif;line-height:1.2;margin:0 0 .5em}
+h1{font-size:2.3rem}h2{font-size:1.6rem}h3{font-size:1.15rem;margin-top:1.4em}
+main{max-width:640px;margin:0 auto;padding:16px 18px 110px}
+.top{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;padding:8px 18px;border-bottom:1px solid var(--line)}
+.top div{max-width:640px;margin:0 auto}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--red);transition:width .3s}
+.lbl{font-size:.85rem;color:var(--soft);margin-top:4px}
+.card{background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:14px 16px;margin:14px 0}
+.card.k{border-color:var(--red)}
+.tag{display:inline-block;background:var(--sun);color:#1F2A44;font-weight:700;border-radius:8px;padding:1px 10px;font-size:.9rem}
+ul,ol{padding-left:1.2em;margin:.4em 0}li{margin:.3em 0}
+.big{font-family:"Fredoka",system-ui,sans-serif;font-size:3.2rem;text-align:center;letter-spacing:.08em;min-height:1.3em;margin:.1em 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
+button{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:8px 14px;min-width:46px;min-height:46px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg)}
+.frame{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;max-width:320px;margin:10px auto}
+.frame button{aspect-ratio:1;padding:0;border-radius:50%;border:2px solid var(--ink);background:transparent}
+.frame button.on{background:var(--sun);border-color:var(--ink)}
+.out{text-align:center;font-weight:700;font-size:1.3rem;min-height:1.6em}
+table{border-collapse:collapse;width:100%;font-size:.95rem}td,th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:var(--grid)}
+.chk label{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.chk input{width:24px;height:24px;accent-color:var(--red)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 18px calc(10px + env(safe-area-inset-bottom,0px));z-index:5}
+nav div{max-width:640px;margin:0 auto;display:flex;gap:10px;justify-content:space-between}
+nav button{flex:1}
+nav .nx{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+nav button[disabled]{opacity:.4}
+#cv{display:block;margin:8px auto;background:var(--card);border:2px solid var(--ink);border-radius:14px;touch-action:none;width:100%;max-width:320px;aspect-ratio:1}
+.guide{font-size:3.4rem;text-align:center;line-height:1.2}
+.guide.talk{animation:hop .5s ease-in-out infinite alternate}
+@keyframes hop{to{transform:translateY(-10px)}}
+.s{padding:6px 10px;border-radius:8px;margin:4px 0;font-size:1.15rem}
+.s.now{background:var(--sun);color:#1F2A44}
+@media (prefers-reduced-motion:reduce){.guide.talk{animation:none}}
+.ch{display:none}.ch.show{display:block}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="top"><div><div class="bar"><i id="pb"></i></div><div class="lbl" id="pl"></div></div></div>
+<main>
+
+<section class="ch" data-t="Bienvenue">
+<h1>Lire et compter à 6-7 ans</h1>
+<p>Un petit programme de 4 semaines pour un parent ou un enseignant, inspiré des méthodes utilisées au Japon et en Chine, adapté au français.</p>
+<div class="card k"><h3 style="margin-top:0">Les 5 principes</h3>
+<ol>
+<li><b>Peu, mais chaque jour.</b> 20 minutes valent mieux qu’une heure le week-end.</li>
+<li><b>On dit à voix haute.</b> Sons, syllabes, comptines, nombres : l’oral vient avant l’écrit.</li>
+<li><b>Le concret d’abord.</b> Cailloux, bouchons, doigts, graines, puis seulement le crayon.</li>
+<li><b>Le 10 comme pilier.</b> Tout le calcul de l’année s’appuie sur lui.</li>
+<li><b>Écrire à la main</b>, lentement, en soignant le geste.</li>
+</ol></div>
+<div class="card"><h3 style="margin-top:0">Matériel</h3>
+<ul><li>Un cahier à grands carreaux et un crayon</li><li>20 petits objets : bouchons, graines, cailloux</li><li>Des cartes en papier pour les lettres et syllabes</li></ul></div>
+<p>Touchez <b>Suivant</b> pour commencer.</p>
+</section>
+
+<section class="ch" data-t="Séance type">
+<h2>La séance de 20 minutes</h2>
+<table>
+<tr><th>Temps</th><th>Activité</th></tr>
+<tr><td>3 min</td><td>Chanter ou réciter : comptine, comptage en avant et en arrière</td></tr>
+<tr><td>7 min</td><td>Lecture : sons, syllabes, mots</td></tr>
+<tr><td>7 min</td><td>Calcul avec objets, puis au cahier</td></tr>
+<tr><td>3 min</td><td>Écriture soignée d’une ligne, puis félicitations</td></tr>
+</table>
+<div class="card"><b>Règle d’or :</b> on s’arrête quand l’enfant est encore content. Mieux vaut finir tôt que finir fatigué.</div>
+<p>Cochez les séances sur la <b>fiche de suivi</b>, à la dernière page.</p>
+</section>
+
+<section class="ch" data-t="Semaine 1">
+<h2>Semaine 1 <span class="tag">Sons et nombres 1-10</span></h2>
+<h3>Lire : les voyelles</h3>
+<p>Comme le pinyin en Chine ou les hiragana au Japon, on commence par les <b>sons</b> avant les mots.</p>
+<ul>
+<li>Apprendre a, e, i, o, u avec un geste pour chaque son.</li>
+<li>Chercher des mots qui commencent par chaque voyelle.</li>
+<li>Écrire chaque lettre en la disant : « a, a, a ».</li>
+</ul>
+<h3>Compter : 1 à 10</h3>
+<ul><li>Compter des objets en les touchant un par un.</li><li>Réciter de 1 à 10, puis de 10 à 1.</li><li>Poser le bon nombre d’objets pour un chiffre donné.</li></ul>
+<div class="card k"><h3 style="margin-top:0">Activité : le cadre de 10</h3>
+<p>Touchez les cases pour poser des jetons. Le cadre montre combien il en manque pour faire 10.</p>
+<div class="frame" id="fr"></div>
+<div class="out" id="fo"></div></div>
+</section>
+
+<section class="ch" data-t="Semaine 2">
+<h2>Semaine 2 <span class="tag">Syllabes et décomposition</span></h2>
+<h3>Lire : les syllabes</h3>
+<p>On associe une consonne à une voyelle, comme la grille des 46 signes japonais.</p>
+<ul><li>Consonnes faciles : m, l, r, s, p, t, b, d.</li><li>Lire ma, me, mi, mo, mu, puis la, le, li…</li><li>Assembler deux syllabes : ma + ma = maman.</li></ul>
+<div class="card k"><h3 style="margin-top:0">Activité : fabrique une syllabe</h3>
+<div class="row" id="cons"></div><div class="row" id="vow"></div>
+<div class="big" id="syl">—</div>
+<div class="row"><button id="say">Écouter</button></div></div>
+<h3>Compter : décomposer</h3>
+<p>Avec 10 objets, faire deux tas : 10 = 1 + 9, 2 + 8, 3 + 7, 4 + 6, 5 + 5. Dire chaque phrase à voix haute.</p>
+</section>
+
+<section class="ch" data-t="Semaine 3">
+<h2>Semaine 3 <span class="tag">Mots et compléter à 10</span></h2>
+<h3>Lire : les mots</h3>
+<ul><li>Lire des mots de 2 syllabes : lune, rata, sapin, bateau.</li><li>Relier chaque mot à une image dessinée.</li><li>Lire une petite comptine chaque jour, avec le doigt sous les mots.</li></ul>
+<h3>Compter : jusqu’à 20</h3>
+<p>La méthode chinoise du « compléter à 10 » :</p>
+<div class="card"><b>8 + 5</b> → 8 + 2 = 10, puis 10 + 3 = <b>13</b></div>
+<ol><li>Poser 8 jetons dans le cadre de 10.</li><li>Ajouter 2 jetons pour le remplir.</li><li>Ajouter les 3 jetons restants à côté.</li></ol>
+<p>Refaire avec 9 + 4, 7 + 6, 8 + 7, 9 + 5.</p>
+</section>
+
+<section class="ch" data-t="Semaine 4">
+<h2>Semaine 4 <span class="tag">Phrases et retrait</span></h2>
+<h3>Lire : les phrases</h3>
+<ul><li>Lire de courtes phrases : « Papa a une moto. »</li><li>Lire à voix haute chaque jour, 10 minutes, toujours le même moment.</li><li>L’enfant lit une phrase, l’adulte lit la suivante.</li></ul>
+<h3>Compter : soustraire</h3>
+<div class="card"><b>13 − 5</b> → 13 − 3 = 10, puis 10 − 2 = <b>8</b></div>
+<ul><li>Retirer des jetons du cadre de 10.</li><li>Faire un jeu de calcul mental de 5 questions, sans pression.</li><li>Chanter la table de 2 : 2, 4, 6, 8, 10…</li></ul>
+</section>
+
+<section class="ch" data-t="Écrire au doigt">
+<h2>Écrire au doigt</h2>
+<p>Choisissez une lettre ou un chiffre. L’enfant repasse sur le modèle avec son doigt, lentement, en disant le son.</p>
+<div class="row" id="lts"></div>
+<canvas id="cv" width="320" height="320" aria-label="Zone d’écriture"></canvas>
+<div class="row"><button id="clr">Effacer</button></div>
+<div class="card"><b>Conseil :</b> faire d’abord le geste en l’air, puis sur l’écran, puis sur le cahier.</div>
+</section>
+
+<section class="ch" data-t="Le conte">
+<h2>Le hibou et les étoiles</h2>
+<div class="guide" id="gd" aria-hidden="true">🦉</div>
+<div class="row"><button id="rl">Écouter l’histoire</button></div>
+<div class="card">
+<p class="s">Le hibou Lulu a une lampe.</p>
+<p class="s">Il voit 5 étoiles dans le ciel.</p>
+<p class="s">Puis il voit 5 étoiles de plus.</p>
+<p class="s">5 et 5 font 10 étoiles !</p>
+<p class="s">Lulu dit : « Quelle belle nuit ! »</p>
+</div>
+<p>Ensuite, l’enfant relit une phrase, puis compte les étoiles avec des jetons dans le cadre de 10.</p>
+</section>
+
+<section class="ch" data-t="Au marché">
+<h2>Au marché</h2>
+<p>Rends la monnaie comme un vrai vendeur. Chaque bonne réponse donne une étoile.</p>
+<div class="card k"><div class="guide" id="mo" aria-hidden="true">🥭</div><p class="out" id="mq"></p><div class="row" id="mb"></div><div class="out" id="mf"></div></div>
+<div class="out stc"></div>
+</section>
+
+<section class="ch" data-t="Mots mystères">
+<h2>Mots mystères</h2>
+<p>Touche les syllabes dans l’ordre pour écrire le mot de l’image.</p>
+<div class="card k"><div class="guide" id="wi" aria-hidden="true">🌙</div><div class="big" id="ws"></div><div class="row" id="wb"></div><div class="out" id="wf"></div><div class="row"><button id="wr">Effacer</button></div></div>
+<div class="out stc"></div>
+</section>
+
+<section class="ch" data-t="Fiche de suivi">
+<h2>Fiche de suivi</h2>
+<p>Cochez chaque séance terminée. Les cases restent sur cet appareil.</p>
+<div class="chk" id="chk"></div>
+<div class="card"><b>Après 4 semaines</b>, l’enfant sait en général lire des syllabes et des mots simples, et résoudre des additions jusqu’à 20 avec le cadre de 10. Si c’est trop rapide, repassez une semaine : chaque enfant avance à son rythme.</div>
+</section>
+
+</main>
+<nav><div><button id="pv">Précédent</button><button id="nx" class="nx">Suivant</button></div></nav>
+<script>
+(function(){
+var ch=[].slice.call(document.querySelectorAll('.ch')),i=0;
+var pb=document.getElementById('pb'),pl=document.getElementById('pl'),pv=document.getElementById('pv'),nx=document.getElementById('nx');
+function show(n){
+  i=Math.max(0,Math.min(ch.length-1,n));
+  ch.forEach(function(c,k){c.classList.toggle('show',k===i)});
+  pb.style.width=((i+1)/ch.length*100)+'%';
+  pl.textContent='Page '+(i+1)+' sur '+ch.length+' · '+ch[i].getAttribute('data-t');
+  pv.disabled=i===0;nx.disabled=i===ch.length-1;
+  try{history.replaceState(null,'','#p'+(i+1))}catch(e){}
+  window.scrollTo(0,0);
+}
+pv.onclick=function(){show(i-1)};nx.onclick=function(){show(i+1)};
+var m=/^#p(\d+)$/.exec(location.hash);show(m?parseInt(m[1],10)-1:0);
+
+/* cadre de 10 */
+var fr=document.getElementById('fr'),fo=document.getElementById('fo');
+function upd(){var n=fr.querySelectorAll('.on').length;fo.textContent=n+' + '+(10-n)+' = 10'}
+for(var k=0;k<10;k++){var b=document.createElement('button');b.setAttribute('aria-label','case '+(k+1));
+  b.onclick=function(){this.classList.toggle('on');upd()};fr.appendChild(b)}
+upd();
+
+/* syllabes */
+var C='mlrspt bd'.replace(' ','').split(''),V=['a','e','i','o','u'],sc='',sv='';
+var cons=document.getElementById('cons'),vow=document.getElementById('vow'),syl=document.getElementById('syl');
+function mk(list,box,set){list.forEach(function(x){var b=document.createElement('button');b.textContent=x;
+  b.onclick=function(){[].forEach.call(box.children,function(o){o.classList.remove('on')});b.classList.add('on');set(x);
+  syl.textContent=(sc||'…')+(sv||'…')};box.appendChild(b)})}
+mk(C,cons,function(x){sc=x});mk(V,vow,function(x){sv=x});
+document.getElementById('say').onclick=function(){
+  if(!sc||!sv)return;
+  try{var u=new SpeechSynthesisUtterance(sc+sv);u.lang='fr-FR';u.rate=.7;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
+};
+
+/* écriture */
+var cv=document.getElementById('cv'),cx=cv.getContext('2d'),lt='a',dn=false,lb=document.getElementById('lts');
+function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n)}
+function base(){cx.clearRect(0,0,320,320);cx.fillStyle=css('--line');cx.font='bold 230px Fredoka,Trebuchet MS,sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(lt,160,170)}
+function pt(e){var r=cv.getBoundingClientRect();return[(e.clientX-r.left)*320/r.width,(e.clientY-r.top)*320/r.height]}
+cv.onpointerdown=function(e){dn=true;try{cv.setPointerCapture(e.pointerId)}catch(x){}var p=pt(e);cx.beginPath();cx.moveTo(p[0],p[1])};
+cv.onpointermove=function(e){if(!dn)return;var p=pt(e);cx.strokeStyle=css('--red');cx.lineWidth=12;cx.lineCap='round';cx.lineJoin='round';cx.lineTo(p[0],p[1]);cx.stroke()};
+cv.onpointerup=cv.onpointercancel=function(){dn=false};
+['a','e','i','o','u','m','l','1','2','3','4','5'].forEach(function(x){var b=document.createElement('button');b.textContent=x;
+  b.onclick=function(){lt=x;[].forEach.call(lb.children,function(o){o.classList.remove('on')});b.classList.add('on');base()};lb.appendChild(b)});
+document.getElementById('clr').onclick=base;base();
+
+/* conte */
+var gd=document.getElementById('gd'),ss=[].slice.call(document.querySelectorAll('.s')),rd=false;
+function fin(){rd=false;gd.classList.remove('talk');ss.forEach(function(x){x.classList.remove('now')})}
+function lis(k){
+  if(k>=ss.length||!rd){fin();return}
+  ss.forEach(function(x,j){x.classList.toggle('now',j===k)});gd.classList.add('talk');
+  try{var u=new SpeechSynthesisUtterance(ss[k].textContent);u.lang='fr-FR';u.rate=.75;u.onend=function(){lis(k+1)};u.onerror=function(){fin()};speechSynthesis.cancel();speechSynthesis.speak(u)}
+  catch(e){setTimeout(function(){lis(k+1)},2500)}
+}
+document.getElementById('rl').onclick=function(){if(rd){fin();try{speechSynthesis.cancel()}catch(e){}return}rd=true;lis(0)};
+
+/* étoiles et outils */
+var sv={};try{sv=JSON.parse(localStorage.getItem('lc67s')||'{}')}catch(e){sv={}}
+var star=sv.n||0;
+function sh(){[].forEach.call(document.querySelectorAll('.stc'),function(x){x.textContent='⭐ '+star})}
+function addS(){star++;try{localStorage.setItem('lc67s',JSON.stringify({n:star}))}catch(e){}sh()}
+function say(t){try{var u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=.8;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function rnd(a){return a[Math.floor(Math.random()*a.length)]}
+function shuf(a){return a.slice().sort(function(){return Math.random()-.5})}
+
+/* monnaie */
+var P=[['🥭',75],['🍌',50],['🍞',25],['🍅',25],['🥚',50]],cur,ch2,mo=document.getElementById('mo'),mq=document.getElementById('mq'),mb=document.getElementById('mb'),mf=document.getElementById('mf');
+function nm(){
+  cur=rnd(P);ch2=100-cur[1];mo.textContent=cur[0];mf.textContent='';mb.innerHTML='';
+  mq.textContent='Prix : '+cur[1]+' FCFA. Tu donnes 100 FCFA. Combien te rend le vendeur ?';
+  var o=[25,50,75].filter(function(v){return v!==ch2});o=shuf(o.concat([ch2]));
+  o.forEach(function(v){var b=document.createElement('button');b.textContent=v+' FCFA';
+    b.onclick=function(){
+      if(v===ch2){mf.textContent='Bravo !';addS();say('Bravo !');setTimeout(nm,1300)}
+      else{mf.textContent='Essaie encore';say('Essaie encore')}
+    };mb.appendChild(b)});
+}
+
+/* mots mystères */
+var W=[['🌙',['lu','ne']],['🚲',['vé','lo']],['🍅',['to','ma','te']],['🍌',['ba','na','ne']],['🏍️',['mo','to']]],cw,pk=[],wi=document.getElementById('wi'),ws=document.getElementById('ws'),wb=document.getElementById('wb'),wf=document.getElementById('wf');
+function nw(){
+  var last=cw;do{cw=rnd(W)}while(cw===last);pk=[];wi.textContent=cw[0];ws.textContent='';wf.textContent='';wb.innerHTML='';
+  var oth=[];W.forEach(function(w){if(w!==cw)w[1].forEach(function(s){if(cw[1].indexOf(s)<0&&oth.indexOf(s)<0)oth.push(s)})});
+  shuf(cw[1].concat(shuf(oth).slice(0,2))).forEach(function(s){var b=document.createElement('button');b.textContent=s;
+    b.onclick=function(){
+      pk.push(s);ws.textContent=pk.join('');
+      if(pk.length===cw[1].length){
+        if(pk.join('')===cw[1].join('')){wf.textContent='Bravo !';addS();say(cw[1].join(''));setTimeout(nw,1600)}
+        else{wf.textContent='Essaie encore';say('Essaie encore');pk=[];setTimeout(function(){ws.textContent=''},700)}
+      }
+    };wb.appendChild(b)});
+}
+document.getElementById('wr').onclick=function(){pk=[];ws.textContent='';wf.textContent=''};
+nm();nw();sh();
+
+/* suivi */
+var chk=document.getElementById('chk'),st={};
+try{st=JSON.parse(localStorage.getItem('lc67')||'{}')}catch(e){st={}}
+for(var w=1;w<=4;w++){for(var d=1;d<=5;d++){(function(id){
+  var l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=!!st[id];
+  c.onchange=function(){st[id]=c.checked;try{localStorage.setItem('lc67',JSON.stringify(st))}catch(e){}};
+  l.appendChild(c);l.appendChild(document.createTextNode('Semaine '+id.split('-')[0]+', séance '+id.split('-')[1]));chk.appendChild(l);
+})(w+'-'+d)}}
+})();
+</script>
+</body>
+</html>
