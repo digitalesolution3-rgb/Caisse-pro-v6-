@@ -25,7 +25,7 @@
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden}
-body{font-family:'DM Mono','Courier New',monospace;-webkit-tap-highlight-color:transparent}
+body{font-family:'Outfit',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 #root{height:100dvh;display:flex;flex-direction:column}
 input,button,select,textarea{font-family:inherit}
 button{cursor:pointer;transition:opacity .12s,transform .12s}
@@ -78,6 +78,22 @@ button:active{opacity:.72!important;transform:scale(.96)!important}
   body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
   .bottom-nav{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
 }
+/* ─── LISIBILITÉ ET CONFORT TACTILE ─── */
+body{font-variant-numeric:tabular-nums;line-height:1.4}
+button{min-height:40px;touch-action:manipulation}
+input,select,textarea{min-height:44px;font-size:16px!important}
+:focus-visible{outline:3px solid #2F80ED;outline-offset:2px}
+.product-grid button{min-height:88px}
+@media (min-width:1100px){.product-grid{grid-template-columns:repeat(4,1fr)!important}.caisse-sidebar{width:380px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ─── FINITIONS ─── */
+body{font-size:15px}
+.product-grid{gap:10px!important}
+.product-grid button{min-height:104px;border-radius:14px!important;padding:14px!important;font-size:16px;font-weight:700;line-height:1.3}
+.cart-total{font-size:30px!important;font-weight:900!important;align-items:baseline;padding-block:6px}
+.pay-btn{min-height:56px;font-size:17px;font-weight:800!important}
+input,select,textarea{border-radius:12px!important}
 </style>
 </head>
 <body>
@@ -86,7 +102,7 @@ button:active{opacity:.72!important;transform:scale(.96)!important}
 <script>
 if('serviceWorker' in navigator){
   window.addEventListener('load',()=>{
-    navigator.serviceWorker.register('/sw.js').catch(()=>{});
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
   });
 }
 let deferredPrompt;
@@ -113,19 +129,27 @@ try {
   if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
   db = firebase.firestore();
   auth = firebase.auth();
-  db.enablePersistence({ synchronizeTabs: true }).catch(()=>{});
+  db.enablePersistence({ synchronizeTabs: true }).catch(e=>{window.noPersist=true;console.warn(e);});
+  navigator.storage&&navigator.storage.persist&&navigator.storage.persist();
 } catch(e) { console.warn(e); }
 
-const DEV_PIN = "761278";
+// UID Firebase Auth du développeur (identifiant public, pas un secret)
+const DEV_UID = "COLLEZ_VOTRE_UID_ICI";
+async function hashPin(pin,salt){
+  salt=salt||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode(salt),iterations:200000,hash:"SHA-256"},key,256);
+  return "p2$"+salt+"$"+Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,"0")).join("");
+}
 const DEV_WHATSAPP = "22678548317";
 
 // ══════════════════════════════════════════════════════════════════
 //  THÈMES
 // ══════════════════════════════════════════════════════════════════
 const THEMES = {
-  dark:  { id:"dark",  label:"🌙", bg:"#0A0E12", surface:"#111620", surface2:"#161C28", header:"#080C10", border:"#1E2630", text:"#E8E4DA", textSub:"#A8A49A", textMute:"#3A4050", accent:"#F5C842", green:"#22DD88", blue:"#5AB4FF", red:"#FF5555", orange:"#FF8844", purple:"#AA77FF", inputBg:"#080C10", inputBd:"#252D3A", shadow:"0 8px 32px rgba(0,0,0,.6)", btnGreen:{bg:"#0A2018",border:"#1A5030",color:"#22DD88"}, btnBlue:{bg:"#0D1E2E",border:"#1A3548",color:"#5AB4FF"}, btnRed:{bg:"#1E0808",border:"#3A1818",color:"#FF5555"}, btnAccent:{bg:"#F5C842",border:"none",color:"#0A0E12"} },
-  light: { id:"light", label:"☀️", bg:"#F4F6F8", surface:"#FFFFFF", surface2:"#E8ECF0", header:"#FFFFFF", border:"#D0D8E0", text:"#1A2030", textSub:"#4A5568", textMute:"#9AA5B4", accent:"#D4A017", green:"#1A9E5A", blue:"#2878C8", red:"#D93030", orange:"#D06020", purple:"#7C50DD", inputBg:"#F8FAFC", inputBd:"#C8D4DE", shadow:"0 4px 20px rgba(0,0,0,.12)", btnGreen:{bg:"#E8F8EE",border:"#A8DDBC",color:"#1A7A45"}, btnBlue:{bg:"#EAF2FC",border:"#A8C8EE",color:"#1A60A8"}, btnRed:{bg:"#FDEAEA",border:"#F0B0B0",color:"#B02020"}, btnAccent:{bg:"#D4A017",border:"none",color:"#FFFFFF"} },
-  neon:  { id:"neon",  label:"⚡", bg:"#03050A", surface:"#080D14", surface2:"#0C1220", header:"#020408", border:"#0E2040", text:"#E0F8FF", textSub:"#70B8D8", textMute:"#1A3050", accent:"#00FFCC", green:"#00FF88", blue:"#00C8FF", red:"#FF2255", orange:"#FF8800", purple:"#CC44FF", inputBg:"#040810", inputBd:"#0E2040", shadow:"0 0 30px rgba(0,255,200,.15)", btnGreen:{bg:"#001A10",border:"#00FF8855",color:"#00FF88"}, btnBlue:{bg:"#001428",border:"#00C8FF55",color:"#00C8FF"}, btnRed:{bg:"#1A0010",border:"#FF225555",color:"#FF2255"}, btnAccent:{bg:"#00FFCC",border:"none",color:"#000000"} },
+  dark:  { id:"dark",  label:"🌙", bg:"#0A0E12", surface:"#111620", surface2:"#161C28", header:"#080C10", border:"#1E2630", text:"#E8E4DA", textSub:"#A8A49A", textMute:"#8089A0", accent:"#F5C842", green:"#22DD88", blue:"#5AB4FF", red:"#FF5555", orange:"#FF8844", purple:"#AA77FF", inputBg:"#080C10", inputBd:"#252D3A", shadow:"0 8px 32px rgba(0,0,0,.6)", btnGreen:{bg:"#0A2018",border:"#1A5030",color:"#22DD88"}, btnBlue:{bg:"#0D1E2E",border:"#1A3548",color:"#5AB4FF"}, btnRed:{bg:"#1E0808",border:"#3A1818",color:"#FF5555"}, btnAccent:{bg:"#F5C842",border:"none",color:"#0A0E12"} },
+  light: { id:"light", label:"☀️", bg:"#EEF1F4", surface:"#FFFFFF", surface2:"#E8ECF0", header:"#FFFFFF", border:"#D0D8E0", text:"#1A2030", textSub:"#4A5568", textMute:"#5F6B7C", accent:"#8A6500", green:"#147A46", blue:"#2878C8", red:"#D93030", orange:"#D06020", purple:"#7C50DD", inputBg:"#F8FAFC", inputBd:"#C8D4DE", shadow:"0 4px 20px rgba(0,0,0,.12)", btnGreen:{bg:"#E8F8EE",border:"#A8DDBC",color:"#1A7A45"}, btnBlue:{bg:"#EAF2FC",border:"#A8C8EE",color:"#1A60A8"}, btnRed:{bg:"#FDEAEA",border:"#F0B0B0",color:"#B02020"}, btnAccent:{bg:"#D4A017",border:"none",color:"#FFFFFF"} },
+  neon:  { id:"neon",  label:"⚡", bg:"#03050A", surface:"#080D14", surface2:"#0C1220", header:"#020408", border:"#0E2040", text:"#E0F8FF", textSub:"#70B8D8", textMute:"#5C87B5", accent:"#00FFCC", green:"#00FF88", blue:"#00C8FF", red:"#FF2255", orange:"#FF8800", purple:"#CC44FF", inputBg:"#040810", inputBd:"#0E2040", shadow:"0 0 30px rgba(0,255,200,.15)", btnGreen:{bg:"#001A10",border:"#00FF8855",color:"#00FF88"}, btnBlue:{bg:"#001428",border:"#00C8FF55",color:"#00C8FF"}, btnRed:{bg:"#1A0010",border:"#FF225555",color:"#FF2255"}, btnAccent:{bg:"#00FFCC",border:"none",color:"#000000"} },
 };
 
 // ══════════════════════════════════════════════════════════════════
@@ -150,18 +174,22 @@ class OfflineStore{
 function syncShopData(shopId,setProducts,setSales,setStockMovements,setExpenses){
   if(!db)return()=>{};
   const unsubProds=db.collection("shops").doc(shopId).collection("products").onSnapshot(snap=>{
+    if(snap.empty&&snap.metadata.fromCache)return;
     const prods=snap.docs.map(d=>({id:d.id,...d.data()})).filter(p=>p.id!=="_init");
     OfflineStore.set(shopId,"products",prods);setProducts&&setProducts(prods);
   });
-  const unsubSales=db.collection("shops").doc(shopId).collection("sales").onSnapshot(snap=>{
-    const sales=snap.docs.map(d=>({id:d.id,...d.data()})).filter(s=>s.id!=="_init");
+  const unsubSales=db.collection("shops").doc(shopId).collection("sales").onSnapshot({includeMetadataChanges:true},snap=>{
+    const sales=snap.docs.map(d=>({id:d.id,...d.data(),_pending:d.metadata.hasPendingWrites})).filter(s=>s.id!=="_init");
+    if(snap.metadata.fromCache){const ids=new Set(sales.map(x=>x.id));OfflineStore.get(shopId,"sales").forEach(x=>{if(!ids.has(x.id))sales.push(x);});sales.sort((a,b)=>a.timestamp-b.timestamp);}
     OfflineStore.set(shopId,"sales",sales);setSales&&setSales(sales);
   });
   const unsubMovements=db.collection("shops").doc(shopId).collection("stock_movements").onSnapshot(snap=>{
+    if(snap.empty&&snap.metadata.fromCache)return;
     const movements=snap.docs.map(d=>({id:d.id,...d.data()}));
     OfflineStore.set(shopId,"stock_movements",movements);setStockMovements&&setStockMovements(movements);
   });
   const unsubExpenses=db.collection("shops").doc(shopId).collection("expenses").onSnapshot(snap=>{
+    if(snap.empty&&snap.metadata.fromCache)return;
     const expenses=snap.docs.map(d=>({id:d.id,...d.data()}));
     OfflineStore.set(shopId,"expenses",expenses);setExpenses&&setExpenses(expenses);
   });
@@ -186,19 +214,32 @@ class BLEPrinter{
 const printer=new BLEPrinter();
 
 const ESC=0x1B;const GS=0x1D;const LF=0x0A;const COL=42;
-function buildESCPOSTicket(shopName,shopPhone,items,total,invoiceNum){
-  const buf=[];const push=(arr)=>buf.push(...arr);
-  const text=(str)=>{for(let i=0;i<str.length;i++){let code=str.charCodeAt(i);if(code>=32&&code<=126)buf.push(code);else if(code===0xE9||code===0xE8)buf.push(0x65);else if(code===0xE0)buf.push(0x61);else if(code===0xF9)buf.push(0x75);else if(code===0xE7)buf.push(0x63);}};
-  const line=(str)=>{text(str);push([LF]);};
-  push([ESC,0x40]);push([ESC,0x61,0x01]);push([ESC,0x45,0x01]);line(shopName.toUpperCase().slice(0,COL));push([ESC,0x45,0x00]);if(shopPhone)line("Tel: "+shopPhone);
-  const d=new Date();const dateStr=`${d.getDate().toString().padStart(2,'0')}/${(d.getMonth()+1).toString().padStart(2,'0')}/${d.getFullYear()} ${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`;
-  line(dateStr);if(invoiceNum)line("N° "+String(invoiceNum).slice(-8));push([ESC,0x61,0x00]);line("-".repeat(COL));
-  items.forEach(it=>{const label=(it.label||"Article").slice(0,28);const qty=it.qty||1;const price=it.amount;const totalLine=price*qty;const priceStr=fmtPrice(totalLine);const spaces=Math.max(1,COL-label.length-priceStr.length);line(label+" ".repeat(spaces)+priceStr);if(qty>1)line("  @ "+fmtPrice(price));});
-  line("-".repeat(COL));push([ESC,0x45,0x01]);const totalStr="TOTAL"+" ".repeat(Math.max(1,COL-5-fmtPrice(total).length))+fmtPrice(total);line(totalStr);push([ESC,0x45,0x00]);line("=".repeat(COL));push([ESC,0x61,0x01]);line("Merci pour votre achat !");line(shopName.slice(0,COL));push([ESC,0x64,0x04]);push([GS,0x56,0x41,0x03]);
+function buildESCPOSTicket(shopName,shopPhone,items,total,invoiceNum,pay){
+  const buf=[];const push=(...x)=>buf.push(...x);
+  const clean=t=>String(t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’‘]/g,"'").replace(/\s/g," ").replace(/[^ -~]/g,"");
+  const line=t=>{for(const c of clean(t))push(c.charCodeAt(0));push(LF);};
+  const size=n=>push(GS,0x21,n);
+  const row=(l,r,w=COL)=>{l=clean(l).slice(0,w-r.length-1);line(l+" ".repeat(w-l.length-r.length)+r);};
+  push(ESC,0x40,ESC,0x45,1,ESC,0x47,1,ESC,0x61,1);
+  size(0x11);line(shopName.toUpperCase().slice(0,COL/2));size(0);
+  if(shopPhone)line("Tel: "+shopPhone);
+  line(new Date().toLocaleString("fr-FR"));if(invoiceNum)line("Recu N° "+String(invoiceNum).slice(-8));
+  push(ESC,0x61,0);line("=".repeat(COL));
+  items.forEach(it=>{const q=it.qty||1;size(0x01);line((it.label||"Article").slice(0,COL));row("  "+q+" x "+fmtPrice(it.amount),fmtPrice(it.amount*q));size(0);});
+  line("=".repeat(COL));
+  push(ESC,0x61,1);line("TOTAL A PAYER");size(0x11);line(fmtPrice(total));size(0);
+  if(pay&&pay.paymentMode)line("Paye par : "+pay.paymentMode+(pay.paymentRef?" ("+pay.paymentRef+")":""));
+  line("-".repeat(COL));line("Merci pour votre achat !");
+  push(ESC,0x64,4,GS,0x56,0x41,0x03);
   return new Uint8Array(buf);
 }
-async function printViaBLE(shopName,shopPhone,items,total,invoiceNum){if(!printer.connected)throw new Error("Imprimante non connectée");const ticket=buildESCPOSTicket(shopName,shopPhone,items,total,invoiceNum);await printer.print(ticket);return true;}
-function printFallback(shopName,shopPhone,items,total,invoiceNum){let html=`<html><head><meta charset="utf-8"><title>Ticket</title><style>body{font-family:monospace;width:70mm;margin:0 auto;padding:10px}.center{text-align:center}.item{display:flex;justify-content:space-between;margin:3px 0}.total{display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px dashed #000;font-weight:bold}</style></head><body>`;html+=`<div class="center bold">${shopName.toUpperCase()}</div>`;if(shopPhone)html+=`<div class="center">Tel: ${shopPhone}</div>`;html+=`<div class="center">${new Date().toLocaleString()}</div>`;if(invoiceNum)html+=`<div class="center">N° ${String(invoiceNum).slice(-8)}</div><hr>`;items.forEach(it=>{const qty=it.qty||1;html+=`<div class="item"><span>${it.label}${qty>1?` x${qty}`:''}</span><span>${fmtPrice(it.amount*qty)}</span></div>`;if(qty>1)html+=`<div style="font-size:10px;margin-left:8px;">@ ${fmtPrice(it.amount)}</div>`;});html+=`<hr><div class="total"><span>TOTAL</span><span>${fmtPrice(total)}</span></div><hr><div class="center">Merci !</div></body></html>`;const win=window.open("","_blank","width=400,height=600");if(win){win.document.write(html);win.document.close();win.print();setTimeout(()=>win.close(),1500);}}
+async function printViaBLE(shopName,shopPhone,items,total,invoiceNum,pay){if(!printer.connected)throw new Error("Imprimante non connectée");await printer.print(buildESCPOSTicket(shopName,shopPhone,items,total,invoiceNum,pay));return true;}
+function printFallback(shopName,shopPhone,items,total,invoiceNum,pay){
+  const e=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const rows=items.map(it=>{const q=it.qty||1;return `<div class="it"><div>${e(it.label||"Article")}</div><div class="r"><span>${q} × ${fmtPrice(it.amount)}</span><span>${fmtPrice(it.amount*q)}</span></div></div>`;}).join("");
+  const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Reçu</title><style>@page{size:80mm auto;margin:0}*{margin:0;padding:0;color:#000}body{font:700 14px/1.35 Arial,Helvetica,sans-serif;width:72mm;margin:0 auto;padding:3mm 0 8mm}.c{text-align:center}h1{font-size:22px;text-transform:uppercase}hr{border:0;border-top:2px solid #000;margin:8px 0}.it{margin:6px 0;font-size:16px}.r{display:flex;justify-content:space-between;gap:8px;font-size:15px}.tot{border:3px solid #000;text-align:center;padding:6px;margin:8px 0}.tot b{display:block;font-size:30px;font-weight:900}</style></head><body><div class="c"><h1>${e(shopName)}</h1>${shopPhone?`<div>Tél : ${e(shopPhone)}</div>`:""}<div>${new Date().toLocaleString("fr-FR")}</div>${invoiceNum?`<div>Reçu N° ${String(invoiceNum).slice(-8)}</div>`:""}</div><hr>${rows}<hr><div class="tot">TOTAL À PAYER<b>${fmtPrice(total)}</b></div>${pay&&pay.paymentMode?`<div class="c">Payé par : ${e(pay.paymentMode)}${pay.paymentRef?" ("+e(pay.paymentRef)+")":""}</div>`:""}<p class="c">Merci pour votre achat !</p></body></html>`;
+  const f=document.createElement("iframe");f.style.cssText="position:fixed;width:0;height:0;border:0";f.onload=()=>{f.contentWindow.focus();f.contentWindow.print();setTimeout(()=>f.remove(),60000);};f.srcdoc=html;document.body.appendChild(f);
+}
 
 // ══════════════════════════════════════════════════════════════════
 //  TOAST SYSTEM
@@ -206,7 +247,7 @@ function printFallback(shopName,shopPhone,items,total,invoiceNum){let html=`<htm
 function ToastContainer({toasts}){
   return (<div style={{position:"fixed",bottom:80,right:16,zIndex:9999,display:"flex",flexDirection:"column",gap:8,pointerEvents:"none"}}>
     {toasts.map(t=>(
-      <div key={t.id} className="toast-in" style={{background:t.type==="error"?"#FF5555":t.type==="warn"?"#FF8844":"#22DD88",color:"#000",padding:"10px 16px",borderRadius:12,fontSize:12,fontWeight:600,boxShadow:"0 4px 20px rgba(0,0,0,.4)",maxWidth:280,wordBreak:"break-word"}}>
+      <div key={t.id} className="toast-in" style={{background:t.type==="error"?"#FF5555":t.type==="warn"?"#FF8844":"#22DD88",color:"#000",padding:"10px 16px",borderRadius:12,fontSize:13,fontWeight:600,boxShadow:"0 4px 20px rgba(0,0,0,.4)",maxWidth:280,wordBreak:"break-word"}}>
         {t.msg}
       </div>
     ))}
@@ -226,7 +267,7 @@ function SubscriptionBanner({T,shopId}){
   const message=expired?`⚠️⚠️⚠️ VOTRE ABONNEMENT A EXPIRE ! Contactez l'administrateur pour renouveler. ⚠️⚠️⚠️`:`🔔 Votre abonnement expire dans ${daysLeft} JOUR${daysLeft>1?"S":""} (le ${formatDate(subscription.end)}). Contactez-nous !`;
   return(<div style={{background:bgColor,color:"#fff",padding:"10px 12px",overflow:"hidden",whiteSpace:"nowrap",position:"relative",flexShrink:0,boxShadow:"inset 0 -2px 0 rgba(0,0,0,0.1)",zIndex:10}}>
     <div className="marquee" style={{display:"inline-block",paddingRight:"80px"}}>{message} &nbsp;&nbsp; {message}</div>
-    <a href={`https://wa.me/${DEV_WHATSAPP}?text=${encodeURIComponent(`Bonjour, je souhaite renouveler mon abonnement (${subscription.plan})`)}`} target="_blank" rel="noopener noreferrer" style={{position:"absolute",right:8,top:"50%",transform:"translateY(-50%)",background:"#fff",color:"#000",padding:"4px 12px",borderRadius:25,fontSize:11,fontWeight:"bold",textDecoration:"none",boxShadow:"0 2px 8px rgba(0,0,0,0.2)",zIndex:11}}>📱 WA</a>
+    <a href={`https://wa.me/${DEV_WHATSAPP}?text=${encodeURIComponent(`Bonjour, je souhaite renouveler mon abonnement (${subscription.plan})`)}`} target="_blank" rel="noopener noreferrer" style={{position:"absolute",right:8,top:"50%",transform:"translateY(-50%)",background:"#fff",color:"#000",padding:"4px 12px",borderRadius:25,fontSize:13,fontWeight:"bold",textDecoration:"none",boxShadow:"0 2px 8px rgba(0,0,0,0.2)",zIndex:11}}>📱 WA</a>
   </div>);
 }
 
@@ -241,9 +282,9 @@ function FirebaseIndicator({T}){
     setOnline(navigator.onLine);
     return()=>{window.removeEventListener("online",h1);window.removeEventListener("offline",h2);};
   },[]);
-  return(<div style={{display:"flex",alignItems:"center",gap:4,fontSize:10}}>
+  return(<div style={{display:"flex",alignItems:"center",gap:4,fontSize:12}}>
     <div style={{width:7,height:7,borderRadius:"50%",background:online?T.green:T.red,animation:online?"":"pulse 1.5s infinite"}}/>
-    <span style={{color:T.textMute,fontSize:9}}>{online?"sync":"hors-ligne"}</span>
+    <span style={{color:T.textMute,fontSize:11}}>{online?"sync":"hors-ligne"}</span>
   </div>);
 }
 
@@ -263,18 +304,18 @@ function BLEStatus({T}){
       <div style={{display:"flex",alignItems:"center",gap:10}}>
         <span style={{fontSize:22}}>{icon}</span>
         <div>
-          <div style={{fontSize:12,fontWeight:600,color}}>{isConnected?"Imprimante connectée":(status.status==="searching"?"Recherche...":(status.status==="reconnecting"?"Reconnexion...":"Hors ligne"))}</div>
-          {status.name&&<div style={{fontSize:10,color:T.textMute}}>{status.name}</div>}
+          <div style={{fontSize:13,fontWeight:600,color}}>{isConnected?"Imprimante connectée":(status.status==="searching"?"Recherche...":(status.status==="reconnecting"?"Reconnexion...":"Hors ligne"))}</div>
+          {status.name&&<div style={{fontSize:12,color:T.textMute}}>{status.name}</div>}
         </div>
       </div>
       <div style={{display:"flex",gap:6}}>
-        {!isConnected?(<button onClick={connect} disabled={connecting} style={{background:T.btnGreen.bg,border:`1px solid ${T.btnGreen.border}`,borderRadius:8,padding:"6px 12px",fontSize:11,color:T.green,fontWeight:600}}>{connecting?"...":"🔌 Connecter"}</button>):(
-          <><button onClick={testPrint} disabled={testPrinting} style={{background:T.btnBlue.bg,border:`1px solid ${T.btnBlue.border}`,borderRadius:8,padding:"4px 10px",fontSize:10,color:T.blue}}>{testPrinting?"...":"🖨️ Test"}</button>
-          <button onClick={disconnect} style={{background:T.btnRed.bg,border:`1px solid ${T.btnRed.border}`,borderRadius:8,padding:"4px 10px",fontSize:10,color:T.red}}>Déco</button></>
+        {!isConnected?(<button onClick={connect} disabled={connecting} style={{background:T.btnGreen.bg,border:`1px solid ${T.btnGreen.border}`,borderRadius:8,padding:"6px 12px",fontSize:13,color:T.green,fontWeight:600}}>{connecting?"...":"🔌 Connecter"}</button>):(
+          <><button onClick={testPrint} disabled={testPrinting} style={{background:T.btnBlue.bg,border:`1px solid ${T.btnBlue.border}`,borderRadius:8,padding:"4px 10px",fontSize:12,color:T.blue}}>{testPrinting?"...":"🖨️ Test"}</button>
+          <button onClick={disconnect} style={{background:T.btnRed.bg,border:`1px solid ${T.btnRed.border}`,borderRadius:8,padding:"4px 10px",fontSize:12,color:T.red}}>Déco</button></>
         )}
       </div>
     </div>
-    {isConnected&&<div style={{fontSize:9,color:T.textMute,marginTop:6,textAlign:"center"}}>✅ ESC/POS 80mm · Prêt</div>}
+    {isConnected&&<div style={{fontSize:11,color:T.textMute,marginTop:6,textAlign:"center"}}>✅ ESC/POS 80mm · Prêt</div>}
   </div>);
 }
 
@@ -286,14 +327,14 @@ function VenteRapide({T,addSale,flashMsg}){
   const montantNum=parseInt(montant)||0;const totalLines=lines.reduce((s,l)=>s+l.montant,0);const recuNum=parseInt(recu)||0;const monnaie=recuNum-totalLines;const BILLS=[500,1000,2000,5000,10000,25000];
   const ajouterLigne=()=>{if(!montantNum||montantNum<1){flashMsg("Entrez un montant");return;}const nom=label.trim()||`Vente ${fmtPrice(montantNum)}`;setLines([...lines,{id:Date.now()+Math.random(),label:nom,montant:montantNum}]);setMontant("");setLabel("");};
   const supprimerLigne=(id)=>setLines(lines.filter(l=>l.id!==id));const reset=()=>{setLines([]);setMontant("");setLabel("");setModeMonnaie(false);setRecu("");};
-  const valider=(print)=>{if(lines.length===0){flashMsg("Ajoutez des lignes");return;}const items=lines.map(l=>({label:l.label,amount:l.montant,qty:1}));addSale(items,totalLines,print);reset();};
+  const valider=(print)=>{if(lines.length===0){flashMsg("Ajoutez des lignes");return;}const items=lines.map(l=>({label:l.label,amount:l.montant,qty:1}));Promise.resolve(addSale(items,totalLines,print)).then(ok=>ok&&reset());};
   const pushDigit=(d)=>{if(modeMonnaie)setRecu(p=>p.length>=8?p:p+d);else setMontant(p=>p.length>=8?p:p+d);};const del=()=>{if(modeMonnaie)setRecu(p=>p.slice(0,-1));else setMontant(p=>p.slice(0,-1));};
   return(<div style={{height:"100%",display:"flex",flexDirection:"column"}}>
     <div style={{flex:1,overflowY:"auto",padding:12}}>
       <div style={{background:T.surface,borderRadius:16,padding:16,marginBottom:12,border:`2px solid ${modeMonnaie?T.blue:(montantNum>0?T.accent:T.border)}`}}>
         {!modeMonnaie&&<input placeholder="Libellé (optionnel)" value={label} onChange={e=>setLabel(e.target.value)} style={{width:"100%",background:T.inputBg,border:`1px solid ${T.inputBd}`,borderRadius:10,padding:10,marginBottom:10,color:T.text}}/>}
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline"}}>
-          <span style={{fontSize:11,color:T.textMute}}>{modeMonnaie?"Montant reçu":"Montant"}</span>
+          <span style={{fontSize:13,color:T.textMute}}>{modeMonnaie?"Montant reçu":"Montant"}</span>
           <span style={{fontSize:36,fontWeight:800,color:modeMonnaie?T.blue:(montantNum>0?T.accent:T.textMute)}}>{modeMonnaie?(recu?fmtPrice(recuNum):"—"):(montant?fmtPrice(montantNum):"0 F")}</span>
         </div>
       </div>
@@ -301,7 +342,7 @@ function VenteRapide({T,addSale,flashMsg}){
         {BILLS.map(b=><button key={b} onClick={()=>setRecu(String(b))} style={{background:T.surface,border:`1px solid ${T.border}`,borderRadius:12,padding:12,fontWeight:700,color:T.text}}>{b>=1000?(b/1000)+"k":b}</button>)}
       </div>)}
       {lines.length>0&&(<div style={{marginBottom:12}}>
-        <div style={{fontSize:10,color:T.textMute,marginBottom:6}}>Lignes ({lines.length})</div>
+        <div style={{fontSize:12,color:T.textMute,marginBottom:6}}>Lignes ({lines.length})</div>
         {lines.map((l,idx)=>(<div key={l.id} style={{background:T.surface2,borderRadius:10,padding:10,marginBottom:6,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
           <div><span style={{color:T.textMute,marginRight:8}}>{idx+1}.</span><span>{l.label}</span></div>
           <div style={{display:"flex",alignItems:"center",gap:10}}>
@@ -314,7 +355,7 @@ function VenteRapide({T,addSale,flashMsg}){
         </div>
       </div>)}
       {modeMonnaie&&recuNum>0&&(<div style={{background:monnaie>=0?T.btnGreen.bg:T.btnRed.bg,borderRadius:12,padding:16,textAlign:"center",marginBottom:12}}>
-        <div style={{fontSize:11,color:T.textMute}}>Monnaie à rendre</div>
+        <div style={{fontSize:13,color:T.textMute}}>Monnaie à rendre</div>
         <div style={{fontSize:32,fontWeight:800,color:monnaie>=0?T.green:T.red}}>{monnaie>=0?fmtPrice(monnaie):`-${fmtPrice(Math.abs(monnaie))}`}</div>
       </div>)}
     </div>
@@ -356,22 +397,22 @@ function CaisseContent({T,products,addSale,items,setItems,total,flashMsg,sales,c
   
   return(<>
     <div style={{display:"flex",gap:4,marginBottom:10,overflowX:"auto",paddingBottom:2}}>
-      {tabs.map(t=><button key={t.k} onClick={()=>setView(t.k)} style={{flex:"none",background:t.k==="annulations"?(view===t.k?T.red:T.surface):(view===t.k?T.accent:T.surface),borderRadius:10,padding:"8px 12px",fontWeight:600,color:t.k==="annulations"?(view===t.k?"#fff":T.text):(view===t.k?T.bg:T.text),fontSize:12,whiteSpace:"nowrap"}}>{t.label}</button>)}
+      {tabs.map(t=><button key={t.k} onClick={()=>setView(t.k)} style={{flex:"none",background:t.k==="annulations"?(view===t.k?T.red:T.surface):(view===t.k?T.accent:T.surface),borderRadius:10,padding:"8px 12px",fontWeight:600,color:t.k==="annulations"?(view===t.k?"#fff":T.text):(view===t.k?T.bg:T.text),fontSize:13,whiteSpace:"nowrap"}}>{t.label}</button>)}
     </div>
     
     {view==="catalog"&&(<>
       <input placeholder="🔍 Rechercher..." value={search} onChange={e=>setSearch(e.target.value)} style={{width:"100%",background:T.inputBg,border:`1px solid ${T.inputBd}`,borderRadius:12,padding:"10px 14px",marginBottom:8,color:T.text}}/>
       {categories.length>2&&(<div style={{display:"flex",gap:6,marginBottom:10,overflowX:"auto",paddingBottom:2}}>
-        {categories.map(c=><button key={c} onClick={()=>setFilterCat(c)} style={{flex:"none",background:filterCat===c?T.accent:T.surface2,border:"none",borderRadius:20,padding:"4px 12px",fontSize:11,fontWeight:600,color:filterCat===c?T.bg:T.textSub,whiteSpace:"nowrap"}}>{c==="all"?"🗂 Tout":c}</button>)}
+        {categories.map(c=><button key={c} onClick={()=>setFilterCat(c)} style={{flex:"none",background:filterCat===c?T.accent:T.surface2,border:"none",borderRadius:20,padding:"4px 12px",fontSize:13,fontWeight:600,color:filterCat===c?T.bg:T.textSub,whiteSpace:"nowrap"}}>{c==="all"?"🗂 Tout":c}</button>)}
       </div>)}
       {filtered.length===0&&<div style={{textAlign:"center",padding:40,color:T.textMute,fontSize:13}}>Aucun produit</div>}
       <div className="product-grid" style={{display:"grid",gap:8}}>
         {filtered.map(p=>(<button key={p.id} onClick={()=>addProduct(p)} style={{background:T.surface,border:`1px solid ${p.stock!==undefined&&p.stock!==null&&p.stock!==-1&&p.stock<=5?T.orange:T.border}`,borderRadius:12,padding:10,textAlign:"left",position:"relative"}}>
           <div style={{fontWeight:600,fontSize:13}}>{p.name}</div>
-          <div style={{fontSize:11,color:T.accent,marginTop:2}}>{fmtPrice(p.price)}</div>
-          {p.stock!==undefined&&p.stock!==null&&p.stock!==-1&&<div style={{fontSize:9,color:p.stock<=5?T.red:T.textMute,marginTop:2}}>{p.stock<=0?"RUPTURE":`Stock: ${p.stock}`}</div>}
-          {(p.stock===undefined||p.stock===null||p.stock===-1)&&<div style={{fontSize:9,color:T.textMute,marginTop:2}}>♾️ Illimité</div>}
-          {items.find(i=>i.productId===p.id)&&<div style={{position:"absolute",top:6,right:6,background:T.accent,color:T.bg,borderRadius:"50%",width:20,height:20,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:800}}>{items.find(i=>i.productId===p.id).qty}</div>}
+          <div style={{fontSize:13,color:T.accent,marginTop:2}}>{fmtPrice(p.price)}</div>
+          {p.stock!==undefined&&p.stock!==null&&p.stock!==-1&&<div style={{fontSize:11,color:p.stock<=5?T.red:T.textMute,marginTop:2}}>{p.stock<=0?"RUPTURE":`Stock: ${p.stock}`}</div>}
+          {(p.stock===undefined||p.stock===null||p.stock===-1)&&<div style={{fontSize:11,color:T.textMute,marginTop:2}}>♾️ Illimité</div>}
+          {items.find(i=>i.productId===p.id)&&<div style={{position:"absolute",top:6,right:6,background:T.accent,color:T.bg,borderRadius:"50%",width:20,height:20,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:800}}>{items.find(i=>i.productId===p.id).qty}</div>}
         </button>))}
       </div>
     </>)}
@@ -389,18 +430,18 @@ function CaisseContent({T,products,addSale,items,setItems,total,flashMsg,sales,c
       {todaySales.length===0?<div style={{textAlign:"center",padding:40,color:T.textMute}}>Aucune vente aujourd'hui</div>:
       todaySales.map(s=>(<div key={s.id} style={{background:T.surface,borderRadius:12,padding:12,marginBottom:8}}>
         <div style={{display:"flex",justifyContent:"space-between"}}>
-          <span style={{fontSize:12}}>{new Date(s.timestamp).toLocaleTimeString()}</span>
+          <span style={{fontSize:13}}>{new Date(s.timestamp).toLocaleTimeString()}</span>
           <span style={{fontWeight:700}}>{fmtPrice(s.total)}</span>
         </div>
-        <div style={{fontSize:11,color:T.textMute,marginTop:2}}>{(s.items||[]).slice(0,2).map(it=>`${it.label} x${it.qty}`).join(", ")}</div>
-        <button onClick={()=>setCancelModal(s)} style={{marginTop:8,background:T.btnRed.bg,border:`1px solid ${T.btnRed.border}`,borderRadius:8,padding:"6px",width:"100%",color:T.red,fontSize:12}}>🗑️ Annuler cette vente</button>
+        <div style={{fontSize:13,color:T.textMute,marginTop:2}}>{(s.items||[]).slice(0,2).map(it=>`${it.label} x${it.qty}`).join(", ")}</div>
+        <button onClick={()=>setCancelModal(s)} style={{marginTop:8,background:T.btnRed.bg,border:`1px solid ${T.btnRed.border}`,borderRadius:8,padding:"6px",width:"100%",color:T.red,fontSize:13}}>🗑️ Annuler cette vente</button>
       </div>))}
     </div>)}
     
     {cancelModal&&(<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.9)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:1000,padding:16}}>
       <div style={{background:T.surface,borderRadius:24,padding:20,width:"100%",maxWidth:360}}>
         <div style={{fontSize:18,fontWeight:800,color:T.red,marginBottom:12}}>Annuler la vente</div>
-        <div style={{fontSize:12,color:T.textMute,marginBottom:8}}>{fmtPrice(cancelModal.total)} · {new Date(cancelModal.timestamp).toLocaleTimeString()}</div>
+        <div style={{fontSize:13,color:T.textMute,marginBottom:8}}>{fmtPrice(cancelModal.total)} · {new Date(cancelModal.timestamp).toLocaleTimeString()}</div>
         <textarea placeholder="Motif de l'annulation (obligatoire)" value={cancelRaison} onChange={e=>setCancelRaison(e.target.value)} rows="3" style={{width:"100%",background:T.inputBg,borderRadius:12,padding:12,margin:"8px 0 12px",color:T.text,border:`1px solid ${T.inputBd}`}}/>
         <div style={{display:"flex",gap:8}}>
           <button onClick={()=>{setCancelModal(null);setCancelRaison("");}} style={{flex:1,background:T.surface2,borderRadius:12,padding:12,color:T.text}}>Retour</button>
@@ -421,10 +462,10 @@ function PanierContent({T,items,setItems,total,addSale,flashMsg,useBLE,onClose})
   const cartTotal=items.reduce((s,i)=>s+(i.qty||1),0);
   return(<>
     <div style={{padding:"12px 12px 10px",borderBottom:`1px solid ${T.border}`,display:"flex",justifyContent:"space-between",alignItems:"center",flexShrink:0}}>
-      <span style={{fontWeight:700,fontSize:14}}>🛒 Panier {cartTotal>0&&<span style={{background:T.accent,color:T.bg,borderRadius:"50%",padding:"1px 6px",fontSize:11,marginLeft:4}}>{cartTotal}</span>}</span>
+      <span style={{fontWeight:700,fontSize:14}}>🛒 Panier {cartTotal>0&&<span style={{background:T.accent,color:T.bg,borderRadius:"50%",padding:"1px 6px",fontSize:13,marginLeft:4}}>{cartTotal}</span>}</span>
       <div style={{display:"flex",gap:8}}>
-        <button onClick={clearCart} style={{background:"transparent",border:"none",color:T.red,fontSize:12}}>Tout annuler</button>
-        {onClose&&<button onClick={onClose} style={{background:T.surface2,border:"none",borderRadius:8,padding:"4px 10px",fontSize:12,color:T.text}}>✕</button>}
+        <button onClick={clearCart} style={{background:"transparent",border:"none",color:T.red,fontSize:13}}>Tout annuler</button>
+        {onClose&&<button onClick={onClose} style={{background:T.surface2,border:"none",borderRadius:8,padding:"4px 10px",fontSize:13,color:T.text}}>✕</button>}
       </div>
     </div>
     <div style={{flex:1,overflowY:"auto",padding:8}}>
@@ -445,11 +486,11 @@ function PanierContent({T,items,setItems,total,addSale,flashMsg,useBLE,onClose})
       </div>))}
     </div>
     <div style={{padding:12,borderTop:`1px solid ${T.border}`,flexShrink:0}}>
-      <div style={{display:"flex",justifyContent:"space-between",marginBottom:10,fontSize:20,fontWeight:800}}>
+      <div className="cart-total" style={{display:"flex",justifyContent:"space-between",marginBottom:10,fontSize:20,fontWeight:800}}>
         <span>TOTAL</span><span style={{color:T.accent}}>{fmtPrice(total)}</span>
       </div>
-      <button onClick={()=>{if(items.length){addSale(items,total,true);onClose&&onClose();}else flashMsg("Panier vide","warn");}} style={{width:"100%",background:T.green,border:"none",borderRadius:12,padding:12,fontWeight:700,color:T.bg,marginBottom:8}}>{useBLE?"🖨️ BLE + Valider":"🖥️ Imprimer + Valider"}</button>
-      <button onClick={()=>{if(items.length){addSale(items,total,false);onClose&&onClose();}else flashMsg("Panier vide","warn");}} style={{width:"100%",background:T.blue,border:"none",borderRadius:12,padding:12,fontWeight:700,color:T.bg}}>✅ Valider sans ticket</button>
+      <button className="pay-btn" onClick={()=>{if(items.length){addSale(items,total,true);onClose&&onClose();}else flashMsg("Panier vide","warn");}} style={{width:"100%",background:T.green,border:"none",borderRadius:12,padding:12,fontWeight:700,color:T.bg,marginBottom:8}}>{useBLE?"🖨️ BLE + Valider":"🖥️ Imprimer + Valider"}</button>
+      <button className="pay-btn" onClick={()=>{if(items.length){addSale(items,total,false);onClose&&onClose();}else flashMsg("Panier vide","warn");}} style={{width:"100%",background:T.blue,border:"none",borderRadius:12,padding:12,fontWeight:700,color:T.bg}}>✅ Valider sans ticket</button>
     </div>
   </>);
 }
@@ -476,13 +517,13 @@ function MiniChart({T,sales,expenses}){
             <div title={`CA: ${fmtPrice(d.rev)}`} style={{flex:1,height:`${(d.rev/maxVal)*H}px`,background:T.green,borderRadius:"4px 4px 0 0",minHeight:d.rev>0?4:0,transition:"height .3s"}}/>
             <div title={`Dépenses: ${fmtPrice(d.exp)}`} style={{flex:1,height:`${(d.exp/maxVal)*H}px`,background:T.red,borderRadius:"4px 4px 0 0",minHeight:d.exp>0?4:0,transition:"height .3s"}}/>
           </div>
-          <div style={{fontSize:9,color:T.textMute,textAlign:"center",whiteSpace:"nowrap"}}>{d.d}</div>
+          <div style={{fontSize:11,color:T.textMute,textAlign:"center",whiteSpace:"nowrap"}}>{d.d}</div>
         </div>
       ))}
     </div>
     <div style={{display:"flex",gap:16,marginTop:8,justifyContent:"center"}}>
-      <span style={{fontSize:10,color:T.green}}>■ CA</span>
-      <span style={{fontSize:10,color:T.red}}>■ Dépenses</span>
+      <span style={{fontSize:12,color:T.green}}>■ CA</span>
+      <span style={{fontSize:12,color:T.red}}>■ Dépenses</span>
     </div>
   </div>);
 }
@@ -551,7 +592,7 @@ function OwnerContent({T,shopName,whatsapp,products,setProducts,sales,flashMsg,s
   return(<div style={{flex:1,overflowY:"auto",padding:12}}>
     {/* TABS */}
     <div className="owner-tabs" style={{display:"flex",gap:6,marginBottom:14}}>
-      {tabs.map(t=><button key={t.k} onClick={()=>setTab(t.k)} style={{flex:"none",background:tab===t.k?T.accent:T.surface,borderRadius:10,padding:"8px 12px",fontWeight:600,color:tab===t.k?T.bg:T.text,fontSize:12,whiteSpace:"nowrap"}}>{t.icon} {t.label}</button>)}
+      {tabs.map(t=><button key={t.k} onClick={()=>setTab(t.k)} style={{flex:"none",background:tab===t.k?T.accent:T.surface,borderRadius:10,padding:"8px 12px",fontWeight:600,color:tab===t.k?T.bg:T.text,fontSize:13,whiteSpace:"nowrap"}}>{t.icon} {t.label}</button>)}
     </div>
     
     {/* DASHBOARD */}
@@ -559,9 +600,9 @@ function OwnerContent({T,shopName,whatsapp,products,setProducts,sales,flashMsg,s
       <div className="stat-grid" style={{display:"grid",gap:10,marginBottom:12}}>
         {[{label:"📅 Aujourd'hui",rev:revenueToday,exp:expensesToday,profit:profitToday},{label:`📆 ${currentMonth}`,rev:revenueMonth,exp:expensesMonth,profit:profitMonth},{label:`🗓️ ${currentYear}`,rev:revenueYear,exp:expensesYear,profit:profitYear}].map((s,i)=>(
           <div key={i} style={{background:T.surface,borderRadius:16,padding:14}}>
-            <div style={{fontSize:11,color:T.textMute,marginBottom:6}}>{s.label}</div>
-            <div style={{display:"flex",justifyContent:"space-between",marginBottom:3}}><span style={{fontSize:12}}>💰 CA</span><span style={{color:T.green,fontWeight:700}}>{fmtPrice(s.rev)}</span></div>
-            <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}><span style={{fontSize:12}}>📉 Dépenses</span><span style={{color:T.red,fontWeight:700}}>{fmtPrice(s.exp)}</span></div>
+            <div style={{fontSize:13,color:T.textMute,marginBottom:6}}>{s.label}</div>
+            <div style={{display:"flex",justifyContent:"space-between",marginBottom:3}}><span style={{fontSize:13}}>💰 CA</span><span style={{color:T.green,fontWeight:700}}>{fmtPrice(s.rev)}</span></div>
+            <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}><span style={{fontSize:13}}>📉 Dépenses</span><span style={{color:T.red,fontWeight:700}}>{fmtPrice(s.exp)}</span></div>
             <div style={{display:"flex",justifyContent:"space-between",paddingTop:6,borderTop:`1px solid ${T.border}`,fontWeight:800}}><span>📈 Bénéfice</span><span style={{color:s.profit>=0?T.green:T.red}}>{fmtPrice(s.profit)}</span></div>
           </div>
         ))}
@@ -572,9 +613,9 @@ function OwnerContent({T,shopName,whatsapp,products,setProducts,sales,flashMsg,s
       <div style={{background:T.surface,borderRadius:16,padding:14,marginBottom:12}}>
         <div style={{fontWeight:700,marginBottom:10}}>📊 Résumé rapide</div>
         <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8,textAlign:"center"}}>
-          <div><div style={{fontSize:10,color:T.textMute}}>Ventes/jour</div><div style={{fontSize:22,fontWeight:800}}>{todaySales.length}</div></div>
-          <div><div style={{fontSize:10,color:T.textMute}}>Stock bas</div><div style={{fontSize:22,fontWeight:800,color:lowStock>0?T.orange:T.green}}>{lowStock}</div></div>
-          <div><div style={{fontSize:10,color:T.textMute}}>Produits</div><div style={{fontSize:22,fontWeight:800}}>{products.length}</div></div>
+          <div><div style={{fontSize:12,color:T.textMute}}>Ventes/jour</div><div style={{fontSize:22,fontWeight:800}}>{todaySales.length}</div></div>
+          <div><div style={{fontSize:12,color:T.textMute}}>Stock bas</div><div style={{fontSize:22,fontWeight:800,color:lowStock>0?T.orange:T.green}}>{lowStock}</div></div>
+          <div><div style={{fontSize:12,color:T.textMute}}>Produits</div><div style={{fontSize:22,fontWeight:800}}>{products.length}</div></div>
         </div>
       </div>
       
@@ -602,7 +643,7 @@ function OwnerContent({T,shopName,whatsapp,products,setProducts,sales,flashMsg,s
         return(<div style={{background:T.surface,borderRadius:16,padding:14,marginBottom:12}}>
           <div style={{fontWeight:700,marginBottom:8,fontSize:13}}>📊 Par catégorie (total)</div>
           {Object.entries(byCat).sort((a,b)=>b[1]-a[1]).map(([cat,amt])=>(
-            <div key={cat} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderBottom:`1px solid ${T.border}`,fontSize:12}}>
+            <div key={cat} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderBottom:`1px solid ${T.border}`,fontSize:13}}>
               <span>{cat}</span><span style={{color:T.red,fontWeight:700}}>{fmtPrice(amt)}</span>
             </div>
           ))}
@@ -616,7 +657,7 @@ function OwnerContent({T,shopName,whatsapp,products,setProducts,sales,flashMsg,s
           <div style={{display:"flex",justifyContent:"space-between"}}>
             <span style={{fontWeight:600}}>{e.label}</span><span style={{color:T.red,fontWeight:700}}>{fmtPrice(e.amount)}</span>
           </div>
-          <div style={{display:"flex",justifyContent:"space-between",marginTop:4,fontSize:11,color:T.textMute}}>
+          <div style={{display:"flex",justifyContent:"space-between",marginTop:4,fontSize:13,color:T.textMute}}>
             <span>{e.category}</span><span>{formatDateTime(e.timestamp)}</span>
           </div>
         </div>))}
@@ -630,8 +671,8 @@ function OwnerContent({T,shopName,whatsapp,products,setProducts,sales,flashMsg,s
       {products.map(p=>(<div key={p.id} style={{background:T.surface,borderRadius:12,padding:12,marginBottom:8,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
         <div>
           <div style={{fontWeight:600}}>{p.name}</div>
-          <div style={{fontSize:11,color:T.accent}}>{fmtPrice(p.price)}</div>
-          <div style={{fontSize:10,color:T.textMute}}>{p.category||"Général"} · {p.stock===undefined||p.stock===null||p.stock===-1?"♾️ Illimité":`Stock: ${p.stock}`}</div>
+          <div style={{fontSize:13,color:T.accent}}>{fmtPrice(p.price)}</div>
+          <div style={{fontSize:12,color:T.textMute}}>{p.category||"Général"} · {p.stock===undefined||p.stock===null||p.stock===-1?"♾️ Illimité":`Stock: ${p.stock}`}</div>
         </div>
         <div style={{display:"flex",gap:6}}>
           <button onClick={()=>{setEditProd(p);setPName(p.name);setPPrice(String(p.price));setPStock(p.stock===undefined||p.stock===null||p.stock===-1?"":String(p.stock));setPStockUnlimited(p.stock===undefined||p.stock===null||p.stock===-1);setPCategory(p.category||"Général");setShowForm(true);}} style={{background:T.btnBlue.bg,border:"none",borderRadius:8,padding:"6px 10px"}}>✏️</button>
@@ -643,16 +684,16 @@ function OwnerContent({T,shopName,whatsapp,products,setProducts,sales,flashMsg,s
     {/* STOCK */}
     {tab==="stock"&&(<div>
       <div style={{marginBottom:16}}>
-        <div style={{fontSize:12,fontWeight:600,marginBottom:8}}>📦 Produits avec stock</div>
+        <div style={{fontSize:13,fontWeight:600,marginBottom:8}}>📦 Produits avec stock</div>
         {products.filter(p=>p.active!==false&&p.stock!==undefined&&p.stock!==null&&p.stock!==-1).map(p=>(<div key={p.id} style={{background:T.surface,borderRadius:12,padding:12,marginBottom:8}}>
           <div style={{display:"flex",justifyContent:"space-between"}}><span style={{fontWeight:600}}>{p.name}</span><span style={{color:T.accent}}>{fmtPrice(p.price)}</span></div>
           <div style={{marginTop:6,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
             <div>
               <span style={{color:p.stock<=0?T.red:p.stock<=5?T.orange:T.green,fontWeight:700}}>Stock: {p.stock}</span>
-              {p.stock<=5&&<span style={{fontSize:10,marginLeft:8,color:p.stock<=0?T.red:T.orange}}>{p.stock<=0?"RUPTURE":"⚠️ Stock bas"}</span>}
+              {p.stock<=5&&<span style={{fontSize:12,marginLeft:8,color:p.stock<=0?T.red:T.orange}}>{p.stock<=0?"RUPTURE":"⚠️ Stock bas"}</span>}
             </div>
             <div style={{display:"flex",gap:6}}>
-              <button onClick={()=>{const qty=prompt("Quantité (+ ajout, - retrait):","");if(qty){const num=parseInt(qty);if(num!==0)updateStock(p.id,num,num>0?"entree":"sortie","Ajustement manuel");}}} style={{background:T.btnGreen.bg,border:"none",borderRadius:8,padding:"4px 10px",fontSize:11,color:T.green}}>Ajuster</button>
+              <button onClick={()=>{const qty=prompt("Quantité (+ ajout, - retrait):","");if(qty){const num=parseInt(qty);if(num!==0)updateStock(p.id,num,num>0?"entree":"sortie","Ajustement manuel");}}} style={{background:T.btnGreen.bg,border:"none",borderRadius:8,padding:"4px 10px",fontSize:13,color:T.green}}>Ajuster</button>
             </div>
           </div>
           {/* Mini barre stock */}
@@ -662,18 +703,18 @@ function OwnerContent({T,shopName,whatsapp,products,setProducts,sales,flashMsg,s
         </div>))}
         {products.filter(p=>p.stock===undefined||p.stock===null||p.stock===-1).length>0&&(
           <div style={{background:T.surface2,borderRadius:12,padding:10,marginTop:8}}>
-            <div style={{fontSize:11,color:T.textMute}}>♾️ Produits en stock illimité: {products.filter(p=>p.stock===undefined||p.stock===null||p.stock===-1).length}</div>
+            <div style={{fontSize:13,color:T.textMute}}>♾️ Produits en stock illimité: {products.filter(p=>p.stock===undefined||p.stock===null||p.stock===-1).length}</div>
           </div>
         )}
       </div>
       <div>
-        <div style={{fontSize:12,fontWeight:600,marginBottom:8}}>📋 Mouvements récents</div>
-        {stockMovements.slice(0,20).map(m=>(<div key={m.id} style={{background:T.surface2,borderRadius:8,padding:8,marginBottom:6,fontSize:11}}>
+        <div style={{fontSize:13,fontWeight:600,marginBottom:8}}>📋 Mouvements récents</div>
+        {stockMovements.slice(0,20).map(m=>(<div key={m.id} style={{background:T.surface2,borderRadius:8,padding:8,marginBottom:6,fontSize:13}}>
           <div style={{display:"flex",justifyContent:"space-between"}}>
             <span style={{fontWeight:600}}>{m.productName}</span>
             <span style={{color:m.type==="entree"?T.green:T.red,fontWeight:700}}>{m.type==="entree"?`+${m.quantity}`:`-${Math.abs(m.quantity)}`}</span>
           </div>
-          <div style={{fontSize:9,color:T.textMute,marginTop:2}}>{m.reason} · {new Date(m.timestamp).toLocaleString("fr-FR")}</div>
+          <div style={{fontSize:11,color:T.textMute,marginTop:2}}>{m.reason} · {new Date(m.timestamp).toLocaleString("fr-FR")}</div>
         </div>))}
       </div>
     </div>)}
@@ -682,15 +723,15 @@ function OwnerContent({T,shopName,whatsapp,products,setProducts,sales,flashMsg,s
     {tab==="sales"&&(<div>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
         <div style={{fontWeight:700}}>{(sales||[]).length} ventes totales</div>
-        <div style={{fontSize:11,color:T.textMute}}>Page {salesPage+1}/{Math.max(1,totalSalesPages)}</div>
+        <div style={{fontSize:13,color:T.textMute}}>Page {salesPage+1}/{Math.max(1,totalSalesPages)}</div>
       </div>
       {pagedSales.map(s=>(<div key={s.id} style={{background:s.cancelled?T.btnRed.bg:T.surface,borderRadius:12,padding:12,marginBottom:8,borderLeft:`4px solid ${s.cancelled?T.red:T.green}`}}>
         <div style={{display:"flex",justifyContent:"space-between"}}>
-          <span style={{fontSize:11,color:T.textMute}}>{new Date(s.timestamp).toLocaleString("fr-FR")}</span>
+          <span style={{fontSize:13,color:T.textMute}}>{new Date(s.timestamp).toLocaleString("fr-FR")}</span>
           <span style={{fontWeight:700,color:s.cancelled?T.red:T.green}}>{fmtPrice(s.total)}</span>
         </div>
-        <div style={{fontSize:11,marginTop:4}}>{(s.items||[]).slice(0,2).map((it,i)=><span key={i}>• {it.label} x{it.qty} </span>)}</div>
-        {s.cancelled&&<div style={{fontSize:10,color:T.red,marginTop:4}}>❌ ANNULÉ : {s.cancelRaison}</div>}
+        <div style={{fontSize:13,marginTop:4}}>{(s.items||[]).slice(0,2).map((it,i)=><span key={i}>• {it.label} x{it.qty} </span>)}</div>
+        {s.cancelled&&<div style={{fontSize:12,color:T.red,marginTop:4}}>❌ ANNULÉ : {s.cancelRaison}</div>}
       </div>))}
       {totalSalesPages>1&&(<div style={{display:"flex",gap:8,justifyContent:"center",marginTop:8}}>
         <button onClick={()=>setSalesPage(p=>Math.max(0,p-1))} disabled={salesPage===0} style={{background:T.surface,border:`1px solid ${T.border}`,borderRadius:8,padding:"6px 16px",color:T.text}}>← Préc.</button>
@@ -707,7 +748,7 @@ function OwnerContent({T,shopName,whatsapp,products,setProducts,sales,flashMsg,s
       <div style={{background:T.surface,borderRadius:16,padding:16,marginBottom:12}}>
         <div style={{fontSize:15,fontWeight:700,marginBottom:12}}>📱 Contact</div>
         <div style={{padding:12,background:T.surface2,borderRadius:12}}>
-          <div style={{fontSize:11,color:T.textMute}}>WhatsApp</div>
+          <div style={{fontSize:13,color:T.textMute}}>WhatsApp</div>
           <div style={{fontWeight:600,marginTop:2}}>{whatsapp}</div>
         </div>
         <button onClick={sendRapportWA} style={{marginTop:10,width:"100%",background:T.btnGreen.bg,border:`1px solid ${T.btnGreen.border}`,borderRadius:12,padding:10,fontSize:13,color:T.green,fontWeight:600}}>📱 Envoyer rapport WhatsApp</button>
@@ -716,7 +757,7 @@ function OwnerContent({T,shopName,whatsapp,products,setProducts,sales,flashMsg,s
         <div style={{fontSize:15,fontWeight:700,marginBottom:12}}>📊 Statistiques</div>
         <div style={{display:"flex",flexDirection:"column",gap:8}}>
           {[["Total ventes",`${(sales||[]).length}`],["Ventes annulées",`${(sales||[]).filter(s=>s.cancelled).length}`],["Produits actifs",`${products.length}`],["Mouvements stock",`${stockMovements.length}`]].map(([k,v])=>(
-            <div key={k} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderBottom:`1px solid ${T.border}`,fontSize:12}}>
+            <div key={k} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderBottom:`1px solid ${T.border}`,fontSize:13}}>
               <span style={{color:T.textMute}}>{k}</span><span style={{fontWeight:700}}>{v}</span>
             </div>
           ))}
@@ -785,19 +826,28 @@ function MainApp({session,T,themeName,setThemeName,logout,flashMsg}){
     if(product.stock===null||product.stock===undefined||product.stock===-1)return;
     const newStock=Math.max(0,(product.stock||0)+quantity);
     const updatedProducts=products.map(p=>p.id===productId?{...p,stock:newStock}:p);
-    setProducts(updatedProducts);OfflineStore.set(session.shopId,"products",updatedProducts);
+    setProducts(prev=>{const u=prev.map(p=>p.id===productId?{...p,stock:Math.max(0,(p.stock||0)+quantity)}:p);OfflineStore.set(session.shopId,"products",u);return u;});
     const movement={id:Date.now().toString(36)+Math.random().toString(36).slice(2),productId,productName:product.name,quantity,type,reason,timestamp:Date.now()};
-    setStockMovements([movement,...stockMovements]);OfflineStore.set(session.shopId,"stock_movements",[movement,...stockMovements]);
-    if(db){await db.collection("shops").doc(session.shopId).collection("products").doc(productId).update({stock:newStock});await db.collection("shops").doc(session.shopId).collection("stock_movements").doc(movement.id).set(movement);}
+    setStockMovements(prev=>{const u=[movement,...prev];OfflineStore.set(session.shopId,"stock_movements",u);return u;});
+    if(db){const ref=db.collection("shops").doc(session.shopId);ref.collection("products").doc(productId).update({stock:firebase.firestore.FieldValue.increment(quantity)}).catch(console.error);ref.collection("stock_movements").doc(movement.id).set(movement).catch(console.error);}
   };
   
+  const [payAsk,setPayAsk]=React.useState(null);
+  const [,setNet]=React.useState(navigator.onLine);
+  React.useEffect(()=>{const f=()=>setNet(navigator.onLine);window.addEventListener("online",f);window.addEventListener("offline",f);return()=>{window.removeEventListener("online",f);window.removeEventListener("offline",f);};},[]);
+  const [payRef,setPayRef]=React.useState("");
+  const [showDay,setShowDay]=React.useState(false);
+  const choosePay=(mode)=>{payAsk.resolve(mode?{paymentMode:mode,paymentRef:mode==="Espèces"?"":payRef.trim()}:null);setPayAsk(null);setPayRef("");};
   const addSale=async(saleItems,saleTotal,print=true)=>{
+    const pay=await new Promise(resolve=>setPayAsk({resolve,total:saleTotal}));
+    if(!pay)return false;
     for(const item of saleItems){const product=products.find(p=>p.id===item.productId);if(product&&product.stock!==null&&product.stock!==undefined&&product.stock!==-1){await updateStock(item.productId,-(item.qty||1),"sortie",`Vente #${Date.now()}`);}}
-    const newSale={id:Date.now().toString(36)+Math.random().toString(36).slice(2),date:new Date().toISOString().slice(0,10),timestamp:Date.now(),items:saleItems,total:saleTotal,invoiceNum:Date.now(),cancelled:false};
-    setSales([...sales,newSale]);OfflineStore.set(session.shopId,"sales",[...sales,newSale]);
+    const newSale={id:Date.now().toString(36)+Math.random().toString(36).slice(2),date:new Date().toISOString().slice(0,10),timestamp:Date.now(),items:saleItems,total:saleTotal,invoiceNum:Date.now(),cancelled:false,...pay};
+    setSales(prev=>{const u=[...prev,newSale];OfflineStore.set(session.shopId,"sales",u);return u;});
     if(db)db.collection("shops").doc(session.shopId).collection("sales").doc(newSale.id).set(newSale).catch(()=>{});
-    if(print){try{if(useBLE&&printer.connected){await printViaBLE(session.shopName,session.shopPhone,saleItems,saleTotal,newSale.invoiceNum);flashMsg("✅ Vente + impression BLE");}else{printFallback(session.shopName,session.shopPhone,saleItems,saleTotal,newSale.invoiceNum);flashMsg("✅ Vente + impression navigateur");}}catch(e){printFallback(session.shopName,session.shopPhone,saleItems,saleTotal,newSale.invoiceNum);flashMsg("✅ Vente (fallback)");}}else{flashMsg("✅ Vente enregistrée");}
+    if(print){try{if(useBLE&&printer.connected){await printViaBLE(session.shopName,session.shopPhone,saleItems,saleTotal,newSale.invoiceNum,pay);flashMsg("✅ Vente + impression BLE");}else{printFallback(session.shopName,session.shopPhone,saleItems,saleTotal,newSale.invoiceNum,pay);flashMsg("✅ Vente + impression navigateur");}}catch(e){printFallback(session.shopName,session.shopPhone,saleItems,saleTotal,newSale.invoiceNum,pay);flashMsg("✅ Vente (fallback)");}}else{flashMsg("✅ Vente enregistrée");}
     setItems([]);setShowMobilePanier(false);
+    return true;
   };
   
   const addExpense=async(expense)=>{
@@ -816,16 +866,41 @@ function MainApp({session,T,themeName,setThemeName,logout,flashMsg}){
     flashMsg(`🗑️ Vente annulée : ${raison}`);
   };
   
-  const verifyAdminPin=()=>{const expectedPin=atob(session.adminPin||btoa("0000"));if(pinInput===expectedPin){setPinModal(false);setPinInput("");setOwnerMode(true);}else{setPinError(true);setPinShake(true);setTimeout(()=>{setPinShake(false);setPinInput("");setPinError(false);},700);}};
-  const updateAdminPin=async(newPin)=>{const newEncoded=btoa(newPin);await db.collection("shops").doc(session.shopId).update({adminPin:newEncoded});session.adminPin=newEncoded;flashMsg("PIN administrateur modifié");};
+  const savePin=async(pin)=>{const h=await hashPin(pin);session.adminPin=h;if(db)db.collection("shops").doc(session.shopId).update({adminPin:h}).catch(console.error);};
+  const verifyAdminPin=async()=>{
+    const k="pin_lock_"+session.shopId;let lock={n:0,until:0};try{lock=JSON.parse(localStorage.getItem(k))||lock;}catch(e){}
+    if(Date.now()<lock.until){flashMsg("Trop d'essais. Patientez 1 minute.","warn");setPinInput("");return;}
+    const stored=session.adminPin||btoa("0000"),hashed=stored.startsWith("p2$");
+    const ok=hashed?(await hashPin(pinInput,stored.split("$")[1]))===stored:btoa(pinInput)===stored;
+    if(!ok){lock.n++;if(lock.n>=5)lock={n:0,until:Date.now()+60000};localStorage.setItem(k,JSON.stringify(lock));setPinError(true);setPinShake(true);setTimeout(()=>{setPinShake(false);setPinInput("");setPinError(false);},700);return;}
+    localStorage.removeItem(k);
+    if(pinInput==="0000"){const n=window.prompt("Choisissez un nouveau PIN à 4 chiffres (différent de 0000)");if(!/^\d{4}$/.test(n||"")||n==="0000"){flashMsg("Nouveau PIN obligatoire","warn");setPinInput("");return;}await savePin(n);}
+    else if(!hashed)await savePin(pinInput);
+    setPinModal(false);setPinInput("");setOwnerMode(true);
+  };
+  const updateAdminPin=async(newPin)=>{if(newPin==="0000"){flashMsg("Choisissez un autre PIN que 0000","warn");return;}await savePin(newPin);flashMsg("PIN administrateur modifié");};
   
   return(<div className="app-shell" style={{background:T.bg,color:T.text}}>
+    {(()=>{const wait=sales.filter(v=>v._pending).length;const off=!navigator.onLine;const today=new Date().toISOString().slice(0,10);const tot={};sales.filter(v=>v.date===today&&!v.cancelled).forEach(v=>{const m=v.paymentMode||"Non précisé";tot[m]=(tot[m]||0)+v.total;});
+      return(<div style={{fontSize:13,textAlign:"center",background:T.surface2}}>
+        {window.noPersist&&<div style={{padding:6,color:T.red,fontWeight:700}}>Stockage hors ligne indisponible : ne fermez pas l'application sans internet.</div>}
+        {(off||wait>0)&&<div style={{padding:6,color:T.orange,fontWeight:700}}>{off?"Hors ligne. ":""}{wait>0?wait+" vente(s) à synchroniser":"Les ventes restent enregistrées sur cet appareil."}</div>}
+        {ownerMode&&<button onClick={()=>setShowDay(v=>!v)} style={{background:"transparent",border:"none",color:T.blue}}>Encaissements du jour</button>}
+        {ownerMode&&showDay&&Object.entries(tot).map(([m,v])=><div key={m}>{m} : <b>{fmtPrice(v)}</b></div>)}
+      </div>);})()}
+    {payAsk&&<div style={{position:"fixed",inset:0,zIndex:900,background:"rgba(0,0,0,.7)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+      <div style={{background:T.surface,color:T.text,borderRadius:16,padding:16,width:"100%",maxWidth:360,display:"grid",gap:8}}>
+        <b style={{fontSize:20}}>Encaisser {fmtPrice(payAsk.total)}</b>
+        <input value={payRef} onChange={e=>setPayRef(e.target.value)} placeholder="Réf. transaction (mobile, facultatif)" style={{padding:10,borderRadius:8,background:T.inputBg,color:T.text,border:"1px solid "+T.inputBd}}/>
+        {["Espèces","Orange Money","Moov Money","Wave"].map(m=><button key={m} onClick={()=>choosePay(m)} style={{padding:14,borderRadius:10,border:"1px solid "+T.border,background:T.surface2,color:T.text,fontWeight:700}}>{m}</button>)}
+        <button onClick={()=>choosePay(null)} style={{background:"transparent",border:"none",color:T.textSub}}>Retour au panier</button>
+      </div></div>}
     <SubscriptionBanner T={T} shopId={session.shopId}/>
     
     {/* HEADER */}
     <div style={{background:T.header,padding:"8px 12px",borderBottom:`1px solid ${T.border}`,display:"flex",justifyContent:"space-between",alignItems:"center",flexShrink:0}}>
       <div>
-        <div style={{fontSize:10,color:T.textMute}}>{session.shopName}</div>
+        <div style={{fontSize:12,color:T.textMute}}>{session.shopName}</div>
         <div style={{fontFamily:"'Outfit'",fontWeight:800,color:T.accent,fontSize:15}}>Caisse Pro</div>
       </div>
       <div style={{display:"flex",alignItems:"center",gap:6}} className="desktop-header-actions">
@@ -833,15 +908,15 @@ function MainApp({session,T,themeName,setThemeName,logout,flashMsg}){
         <div className="theme-switcher" style={{display:"flex",gap:3,background:T.surface2,borderRadius:20,padding:3}}>
           {Object.values(THEMES).map(t=><button key={t.id} onClick={()=>setThemeName(t.id)} style={{background:themeName===t.id?T.accent:"transparent",border:"none",borderRadius:16,width:26,height:26,fontSize:14}}>{t.label}</button>)}
         </div>
-        {!ownerMode?(<button onClick={()=>{setPinModal(true);setPinInput("");setPinError(false);}} style={{background:T.btnBlue.bg,border:"none",borderRadius:8,padding:"5px 10px",fontWeight:700,color:T.blue,fontSize:12}}>👑 Admin</button>):(<button onClick={()=>setOwnerMode(false)} style={{background:T.btnRed.bg,border:"none",borderRadius:8,padding:"5px 10px",fontWeight:700,color:T.red,fontSize:12}}>🔒 Quitter</button>)}
-        <button onClick={logout} style={{background:"transparent",border:`1px solid ${T.border}`,borderRadius:8,padding:"4px 8px",fontSize:11,color:T.textSub}}>Déco</button>
+        {!ownerMode?(<button onClick={()=>{setPinModal(true);setPinInput("");setPinError(false);}} style={{background:T.btnBlue.bg,border:"none",borderRadius:8,padding:"5px 10px",fontWeight:700,color:T.blue,fontSize:13}}>👑 Admin</button>):(<button onClick={()=>setOwnerMode(false)} style={{background:T.btnRed.bg,border:"none",borderRadius:8,padding:"5px 10px",fontWeight:700,color:T.red,fontSize:13}}>🔒 Quitter</button>)}
+        <button onClick={logout} style={{background:"transparent",border:`1px solid ${T.border}`,borderRadius:8,padding:"4px 8px",fontSize:13,color:T.textSub}}>Déco</button>
       </div>
     </div>
     
     {/* BLE MODE SWITCHER - desktop only */}
     {!ownerMode&&(<div style={{padding:"6px 12px",background:T.header,borderBottom:`1px solid ${T.border}`,display:"flex",gap:6,flexShrink:0}}>
-      <button onClick={()=>setUseBLE(true)} style={{flex:1,background:useBLE?T.accent:T.surface,borderRadius:10,padding:"5px",fontSize:11,fontWeight:600,color:useBLE?T.bg:T.text}}>🖨️ BLE 80mm</button>
-      <button onClick={()=>setUseBLE(false)} style={{flex:1,background:!useBLE?T.accent:T.surface,borderRadius:10,padding:"5px",fontSize:11,fontWeight:600,color:!useBLE?T.bg:T.text}}>🖥️ Navigateur</button>
+      <button onClick={()=>setUseBLE(true)} style={{flex:1,background:useBLE?T.accent:T.surface,borderRadius:10,padding:"5px",fontSize:13,fontWeight:600,color:useBLE?T.bg:T.text}}>🖨️ BLE 80mm</button>
+      <button onClick={()=>setUseBLE(false)} style={{flex:1,background:!useBLE?T.accent:T.surface,borderRadius:10,padding:"5px",fontSize:13,fontWeight:600,color:!useBLE?T.bg:T.text}}>🖥️ Navigateur</button>
     </div>)}
     
     {/* MAIN */}
@@ -864,18 +939,18 @@ function MainApp({session,T,themeName,setThemeName,logout,flashMsg}){
       
       {/* BOTTOM NAV MOBILE */}
       <div className="bottom-nav" style={{position:"fixed",bottom:0,left:0,right:0,background:T.header,borderTop:`1px solid ${T.border}`,display:"flex",padding:"8px 0",zIndex:200,flexShrink:0}}>
-        <button onClick={()=>setShowMobilePanier(false)} style={{flex:1,background:"transparent",border:"none",display:"flex",flexDirection:"column",alignItems:"center",gap:2,color:T.textSub,fontSize:10,padding:"4px 0"}}>
+        <button onClick={()=>setShowMobilePanier(false)} style={{flex:1,background:"transparent",border:"none",display:"flex",flexDirection:"column",alignItems:"center",gap:2,color:T.textSub,fontSize:12,padding:"4px 0"}}>
           <span style={{fontSize:20}}>🛒</span>Caisse
         </button>
-        <button onClick={()=>setShowMobilePanier(true)} style={{flex:1,background:"transparent",border:"none",display:"flex",flexDirection:"column",alignItems:"center",gap:2,position:"relative",color:cartCount>0?T.accent:T.textSub,fontSize:10,padding:"4px 0"}}>
+        <button onClick={()=>setShowMobilePanier(true)} style={{flex:1,background:"transparent",border:"none",display:"flex",flexDirection:"column",alignItems:"center",gap:2,position:"relative",color:cartCount>0?T.accent:T.textSub,fontSize:12,padding:"4px 0"}}>
           <span style={{fontSize:20}}>🧺</span>
-          {cartCount>0&&<div style={{position:"absolute",top:0,right:"25%",background:T.red,color:"#fff",borderRadius:"50%",width:18,height:18,display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,fontWeight:800}}>{cartCount}</div>}
+          {cartCount>0&&<div style={{position:"absolute",top:0,right:"25%",background:T.red,color:"#fff",borderRadius:"50%",width:18,height:18,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:800}}>{cartCount}</div>}
           Panier
         </button>
-        <button onClick={()=>{setPinModal(true);setPinInput("");setPinError(false);}} style={{flex:1,background:"transparent",border:"none",display:"flex",flexDirection:"column",alignItems:"center",gap:2,color:T.textSub,fontSize:10,padding:"4px 0"}}>
+        <button onClick={()=>{setPinModal(true);setPinInput("");setPinError(false);}} style={{flex:1,background:"transparent",border:"none",display:"flex",flexDirection:"column",alignItems:"center",gap:2,color:T.textSub,fontSize:12,padding:"4px 0"}}>
           <span style={{fontSize:20}}>👑</span>Admin
         </button>
-        <button onClick={()=>setThemeName(themeName==="dark"?"light":themeName==="light"?"neon":"dark")} style={{flex:1,background:"transparent",border:"none",display:"flex",flexDirection:"column",alignItems:"center",gap:2,color:T.textSub,fontSize:10,padding:"4px 0"}}>
+        <button onClick={()=>setThemeName(themeName==="dark"?"light":themeName==="light"?"neon":"dark")} style={{flex:1,background:"transparent",border:"none",display:"flex",flexDirection:"column",alignItems:"center",gap:2,color:T.textSub,fontSize:12,padding:"4px 0"}}>
           <span style={{fontSize:20}}>{THEMES[themeName].label}</span>Thème
         </button>
       </div>
@@ -888,16 +963,16 @@ function MainApp({session,T,themeName,setThemeName,logout,flashMsg}){
       <div style={{background:T.surface,borderRadius:32,padding:24,width:"100%",maxWidth:340,textAlign:"center"}}>
         <div style={{fontSize:44,marginBottom:10}}>👑</div>
         <div style={{fontSize:17,fontWeight:800,marginBottom:6}}>Accès Administrateur</div>
-        <div style={{fontSize:12,color:T.textMute,marginBottom:18}}>Entrez votre code PIN à 4 chiffres</div>
+        <div style={{fontSize:13,color:T.textMute,marginBottom:18}}>Entrez votre code PIN à 4 chiffres</div>
         <div style={{display:"flex",gap:12,justifyContent:"center",marginBottom:18,animation:pinShake?"shake 0.35s ease":"none"}}>
           {Array(4).fill(0).map((_,i)=><div key={i} style={{width:14,height:14,borderRadius:"50%",background:i<pinInput.length?(pinError?T.red:T.accent):T.border}}/>)}
         </div>
-        {pinError&&<div style={{fontSize:12,color:T.red,marginBottom:14}}>✗ Code incorrect</div>}
+        {pinError&&<div style={{fontSize:13,color:T.red,marginBottom:14}}>✗ Code incorrect</div>}
         <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8,marginBottom:12}}>
           {[1,2,3,4,5,6,7,8,9,"",0,"⌫"].map((d,i)=>(<button key={i} onClick={()=>{if(d==="⌫")setPinInput(p=>p.slice(0,-1));else if(d!=="")setPinInput(p=>p.length<4?p+d:p);}} style={{background:d===""?"transparent":T.surface2,border:`1px solid ${T.border}`,borderRadius:12,height:52,fontSize:20,color:d==="⌫"?T.red:T.text}}>{d}</button>))}
         </div>
         <button onClick={verifyAdminPin} style={{background:T.accent,border:"none",borderRadius:12,padding:12,width:"100%",fontWeight:700,color:T.bg,marginBottom:8}}>Valider</button>
-        <button onClick={()=>{setPinModal(false);setPinInput("");}} style={{background:"transparent",border:"none",color:T.textMute,fontSize:12}}>Annuler</button>
+        <button onClick={()=>{setPinModal(false);setPinInput("");}} style={{background:"transparent",border:"none",color:T.textMute,fontSize:13}}>Annuler</button>
       </div>
     </div>)}
   </div>);
@@ -921,14 +996,14 @@ function DevDashboard({T,themeName,setThemeName,logout,flashMsg}){
   return(<div style={{height:"100dvh",background:T.bg,display:"flex",flexDirection:"column",color:T.text}}>
     <div style={{background:T.header,padding:"8px 12px",borderBottom:`1px solid ${T.border}`,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
       <div>
-        <div style={{fontSize:9,color:T.textMute}}>Développeur</div>
+        <div style={{fontSize:11,color:T.textMute}}>Développeur</div>
         <div style={{fontFamily:"'Outfit'",fontWeight:800,color:T.purple,fontSize:13}}>Gestion des abonnements</div>
       </div>
       <div style={{display:"flex",gap:6,alignItems:"center"}}>
         <div style={{display:"flex",gap:3,background:T.surface2,borderRadius:20,padding:3}}>
           {Object.values(THEMES).map(t=><button key={t.id} onClick={()=>setThemeName(t.id)} style={{background:themeName===t.id?T.accent:"transparent",border:"none",borderRadius:16,width:26,height:26}}>{t.label}</button>)}
         </div>
-        <button onClick={logout} style={{background:"transparent",border:`1px solid ${T.border}`,borderRadius:8,padding:"4px 8px",fontSize:11}}>Déco</button>
+        <button onClick={logout} style={{background:"transparent",border:`1px solid ${T.border}`,borderRadius:8,padding:"4px 8px",fontSize:13}}>Déco</button>
       </div>
     </div>
     
@@ -938,7 +1013,7 @@ function DevDashboard({T,themeName,setThemeName,logout,flashMsg}){
         {[{label:"Commerces",val:shops.length,color:T.blue},{label:"Expirés",val:expired,color:T.red},{label:"⚠️ Bientôt",val:expiringSoon,color:T.orange}].map((s,i)=>(
           <div key={i} style={{background:T.surface,borderRadius:12,padding:12,textAlign:"center"}}>
             <div style={{fontSize:22,fontWeight:800,color:s.color}}>{s.val}</div>
-            <div style={{fontSize:10,color:T.textMute}}>{s.label}</div>
+            <div style={{fontSize:12,color:T.textMute}}>{s.label}</div>
           </div>
         ))}
       </div>
@@ -953,27 +1028,27 @@ function DevDashboard({T,themeName,setThemeName,logout,flashMsg}){
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"start",gap:8,marginBottom:10}}>
             <div>
               <div style={{fontWeight:800,fontSize:15}}>{shop.shopName}</div>
-              <div style={{fontSize:11,color:T.textMute}}>{shop.ownerName} · {shop.whatsapp}</div>
-              <div style={{fontSize:10,color:T.textMute}}>Créé: {formatDate(shop.createdAt)}</div>
+              <div style={{fontSize:13,color:T.textMute}}>{shop.ownerName} · {shop.whatsapp}</div>
+              <div style={{fontSize:12,color:T.textMute}}>Créé: {formatDate(shop.createdAt)}</div>
             </div>
             <div style={{textAlign:"right",flexShrink:0}}>
-              <div style={{fontSize:11,fontWeight:700,color:statusColor}}>{shop.active?(daysLeft<=0?"⚠️ Expiré":(daysLeft<=7?"⚠️ Expire bientôt":"✅ Actif")):"🔒 Suspendu"}</div>
-              {shop.subscriptionEnd&&<div style={{fontSize:10,color:T.textMute}}>{daysLeft}j</div>}
+              <div style={{fontSize:13,fontWeight:700,color:statusColor}}>{shop.active?(daysLeft<=0?"⚠️ Expiré":(daysLeft<=7?"⚠️ Expire bientôt":"✅ Actif")):"🔒 Suspendu"}</div>
+              {shop.subscriptionEnd&&<div style={{fontSize:12,color:T.textMute}}>{daysLeft}j</div>}
             </div>
           </div>
           <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
-            <span style={{background:getPlanColor(shop.plan),padding:"3px 10px",borderRadius:20,fontSize:11,fontWeight:600,color:"#fff"}}>{shop.plan||"mensuel"}</span>
-            {shop.subscriptionEnd&&<span style={{fontSize:10,color:T.textMute}}>Exp: {formatDate(shop.subscriptionEnd)}</span>}
+            <span style={{background:getPlanColor(shop.plan),padding:"3px 10px",borderRadius:20,fontSize:13,fontWeight:600,color:"#fff"}}>{shop.plan||"mensuel"}</span>
+            {shop.subscriptionEnd&&<span style={{fontSize:12,color:T.textMute}}>Exp: {formatDate(shop.subscriptionEnd)}</span>}
           </div>
           <div style={{display:"flex",gap:6,marginTop:10,flexWrap:"wrap"}}>
-            <select onChange={e=>{if(e.target.value)updateSubscription(shop.id,e.target.value);e.target.value="";}} style={{background:T.inputBg,border:`1px solid ${T.border}`,borderRadius:8,padding:"6px 8px",fontSize:11,color:T.text,flex:1}}>
+            <select onChange={e=>{if(e.target.value)updateSubscription(shop.id,e.target.value);e.target.value="";}} style={{background:T.inputBg,border:`1px solid ${T.border}`,borderRadius:8,padding:"6px 8px",fontSize:13,color:T.text,flex:1}}>
               <option value="">Changer plan</option>
               <option value="mensuel">📅 Mensuel (30j)</option>
               <option value="trimestriel">📆 Trimestriel (90j)</option>
               <option value="annuel">🗓️ Annuel (365j)</option>
             </select>
-            <button onClick={()=>sendReminder(shop)} style={{background:T.btnBlue.bg,border:"none",borderRadius:8,padding:"6px 10px",fontSize:11,color:T.blue}}>📱 Rappel</button>
-            <button onClick={()=>toggleShop(shop)} style={{background:shop.active?T.btnRed.bg:T.btnGreen.bg,border:"none",borderRadius:8,padding:"6px 10px",fontSize:11,color:shop.active?T.red:T.green}}>{shop.active?"🔒 Suspendre":"✅ Activer"}</button>
+            <button onClick={()=>sendReminder(shop)} style={{background:T.btnBlue.bg,border:"none",borderRadius:8,padding:"6px 10px",fontSize:13,color:T.blue}}>📱 Rappel</button>
+            <button onClick={()=>toggleShop(shop)} style={{background:shop.active?T.btnRed.bg:T.btnGreen.bg,border:"none",borderRadius:8,padding:"6px 10px",fontSize:13,color:shop.active?T.red:T.green}}>{shop.active?"🔒 Suspendre":"✅ Activer"}</button>
           </div>
         </div>);
       })}
@@ -985,9 +1060,9 @@ function DevDashboard({T,themeName,setThemeName,logout,flashMsg}){
 //  APP AUTH
 // ══════════════════════════════════════════════════════════════════
 function App(){
-  const [themeName,setThemeName]=useState(()=>localStorage.getItem("pos_theme")||"dark");
+  const [themeName,setThemeName]=useState(()=>localStorage.getItem("pos_theme")||"light");
   const T=THEMES[themeName];
-  const [session,setSession]=useState(null);
+  const [session,setSession]=useState(()=>{try{return JSON.parse(localStorage.getItem("pos_session"));}catch(e){return null;}});
   const [authMode,setAuthMode]=useState("login");
   const [authShopName,setAuthShopName]=useState("");const [authOwnerName,setAuthOwnerName]=useState("");const [authWhatsapp,setAuthWhatsapp]=useState("");const [authPhone,setAuthPhone]=useState("");const [authPassword,setAuthPassword]=useState("");const [authConfirm,setAuthConfirm]=useState("");
   const [authError,setAuthError]=useState("");const [authLoading,setAuthLoading]=useState(false);
@@ -1004,7 +1079,14 @@ function App(){
   useEffect(()=>{document.body.style.background=T.bg;localStorage.setItem("pos_theme",themeName);},[themeName]);
   
   const handleLogoTripleClick=()=>{const ref=clickCountRef.current;ref.count++;clearTimeout(ref.timer);if(ref.count>=3){ref.count=0;setDevMode(true);setDevPin("");setDevPinError(false);}ref.timer=setTimeout(()=>{ref.count=0;},500);};
-  const verifyDevPin=()=>{if(devPin===DEV_PIN){setDevMode(false);setDevPin("");setSession({shopId:"dev_dashboard",shopName:"Développeur",ownerName:"Admin",isDev:true});}else{setDevPinError(true);setDevPinShake(true);setTimeout(()=>{setDevPinShake(false);setDevPin("");setDevPinError(false);},700);}};
+  const [devEmail,setDevEmail]=useState("");const [devPass,setDevPass]=useState("");
+  const verifyDev=async()=>{
+    setDevPinError(false);
+    try{const c=await firebase.auth().signInWithEmailAndPassword(devEmail.trim(),devPass);
+      if(c.user.uid!==DEV_UID){await firebase.auth().signOut();throw new Error("refus");}
+      setDevMode(false);setDevPass("");setSession({shopId:"dev_dashboard",shopName:"Développeur",ownerName:"Admin",isDev:true});
+    }catch(e){setDevPinError(true);}
+  };
   
   const handleRegister=async()=>{
     if(!authShopName.trim()||!authOwnerName.trim()||!authWhatsapp.trim()||authPassword.length<4||authPassword!==authConfirm){setAuthError("Vérifiez les champs");return;}
@@ -1027,37 +1109,38 @@ function App(){
   const handleLogin=async()=>{
     if(!authShopName.trim()||!authPassword){setAuthError("Nom et mot de passe requis");return;}
     setAuthLoading(true);
+    const key="pos_login_"+authShopName.trim().toLowerCase();
     try{
+      if(!navigator.onLine){const c=JSON.parse(localStorage.getItem(key));if(!c)throw new Error("Connectez-vous une première fois avec internet");if(await hashPin(authPassword,c.hash.split("$")[1])!==c.hash)throw new Error("Mot de passe incorrect");setSession(c.session);setAuthLoading(false);return;}
       const query=await db.collection("shops").where("shopName","==",authShopName.trim()).get();
       if(query.empty)throw new Error("Commerce introuvable");
       const doc=query.docs[0];const data=doc.data();
       if(btoa(authPassword)!==data.password)throw new Error("Mot de passe incorrect");
       if(data.active===false)throw new Error("Compte désactivé");
-      setSession({shopId:doc.id,shopName:data.shopName,shopPhone:data.phone||"",whatsapp:data.whatsapp,ownerName:data.ownerName,plan:data.plan||"mensuel",subscriptionEnd:data.subscriptionEnd,adminPin:data.adminPin||btoa("0000"),isDev:false});
+      const sess={shopId:doc.id,shopName:data.shopName,shopPhone:data.phone||"",whatsapp:data.whatsapp,ownerName:data.ownerName,plan:data.plan||"mensuel",subscriptionEnd:data.subscriptionEnd,adminPin:data.adminPin||btoa("0000"),isDev:false};
+      localStorage.setItem(key,JSON.stringify({hash:await hashPin(authPassword),session:sess}));
+      setSession(sess);
     }catch(e){setAuthError(e.message);}
     setAuthLoading(false);
   };
   
-  const logout=()=>setSession(null);
+  useEffect(()=>{try{if(session&&!session.isDev)localStorage.setItem("pos_session",JSON.stringify(session));}catch(e){}},[session]);
+  useEffect(()=>{if(!db||!session||session.isDev)return;return db.collection("shops").doc(session.shopId).onSnapshot(d=>{if(!d.exists)return;const x=d.data();if(x.active===false){logout();flashMsg("Compte désactivé","error");return;}if(x.adminPin&&x.adminPin!==session.adminPin)setSession(p=>p&&{...p,adminPin:x.adminPin});},()=>{});},[session&&session.shopId]);
+  useEffect(()=>{const f=()=>{if(!db)return;flashMsg("Internet revenu, synchronisation…","warn");db.waitForPendingWrites().then(()=>flashMsg("✅ Tout est synchronisé"));};window.addEventListener("online",f);return()=>window.removeEventListener("online",f);},[]);
+
+  const logout=()=>{localStorage.removeItem("pos_session");if(session&&session.isDev)firebase.auth().signOut();setSession(null);};
   
   // DEV PIN MODAL
-  if(devMode){return(<div style={{minHeight:"100dvh",background:T.bg,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
-    <div style={{maxWidth:380,width:"100%",background:T.surface,borderRadius:32,padding:28,textAlign:"center",border:`1px solid ${T.border}`}}>
-      <div style={{fontSize:44,marginBottom:12}}>🔧</div>
-      <div style={{fontFamily:"'Outfit'",fontSize:18,fontWeight:800,color:T.purple,marginBottom:8}}>Accès Développeur</div>
-      <div style={{display:"flex",gap:10,justifyContent:"center",marginBottom:20,animation:devPinShake?"shake 0.35s ease":"none"}}>
-        {Array(6).fill(0).map((_,i)=><div key={i} style={{width:14,height:14,borderRadius:"50%",background:i<devPin.length?(devPinError?T.red:T.accent):T.border}}/>)}
-      </div>
-      {devPinError&&<div style={{fontSize:12,color:T.red,marginBottom:14}}>✗ Code incorrect</div>}
-      <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8,marginBottom:12}}>
-        {[1,2,3,4,5,6,7,8,9,"",0,"⌫"].map((d,i)=>(<button key={i} onClick={()=>{if(d==="⌫")setDevPin(p=>p.slice(0,-1));else if(d!=="")setDevPin(p=>p.length<6?p+d:p);}} style={{background:d===""?"transparent":T.surface2,border:`1px solid ${T.border}`,borderRadius:12,height:58,fontSize:20,color:d==="⌫"?T.red:T.text}}>{d}</button>))}
-      </div>
-      <button onClick={verifyDevPin} style={{background:T.accent,border:"none",borderRadius:12,padding:12,width:"100%",fontWeight:700,color:T.bg,marginBottom:10}}>Valider</button>
-      <button onClick={()=>{setDevMode(false);setDevPin("");}} style={{background:"transparent",border:"none",color:T.textMute,fontSize:12}}>← Retour</button>
-    </div>
-    <ToastContainer toasts={toasts}/>
-  </div>);}
-  
+  if(devMode){return(<div style={{minHeight:"100dvh",background:T.bg,color:T.text,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
+    <div style={{maxWidth:380,width:"100%",display:"grid",gap:10}}>
+      <b style={{fontSize:20}}>Accès développeur</b>
+      <input type="email" placeholder="E-mail" value={devEmail} onChange={e=>setDevEmail(e.target.value)} style={{width:"100%",padding:12,borderRadius:10,background:T.inputBg,color:T.text,border:"1px solid "+T.inputBd}}/>
+      <input type="password" placeholder="Mot de passe" value={devPass} onChange={e=>setDevPass(e.target.value)} onKeyDown={e=>e.key==="Enter"&&verifyDev()} style={{width:"100%",padding:12,borderRadius:10,background:T.inputBg,color:T.text,border:"1px solid "+T.inputBd}}/>
+      {devPinError&&<div style={{color:T.red}}>Connexion refusée. Vérifiez l'e-mail, le mot de passe et le réseau.</div>}
+      <button onClick={verifyDev} style={{padding:12,borderRadius:10,border:"none",background:T.accent,color:T.bg,fontWeight:700}}>Se connecter</button>
+      <button onClick={()=>setDevMode(false)} style={{background:"transparent",border:"none",color:T.textSub}}>Retour</button>
+    </div></div>);}
+
   // LOGGED IN
   if(session){
     return(<>
@@ -1072,7 +1155,7 @@ function App(){
       <div style={{textAlign:"center",marginBottom:24,cursor:"pointer"}} onClick={handleLogoTripleClick}>
         <div style={{fontSize:48,marginBottom:4}}>🏪</div>
         <div style={{fontFamily:"'Outfit'",fontSize:26,fontWeight:900,color:T.accent}}>Caisse SaaS Pro</div>
-        <div style={{fontSize:10,color:T.textMute,marginTop:4}}>Triple-clic → mode développeur</div>
+        <div style={{fontSize:12,color:T.textMute,marginTop:4}}>Triple-clic → mode développeur</div>
       </div>
       
       <div style={{background:T.surface,borderRadius:28,padding:20,border:`1px solid ${T.border}`,boxShadow:T.shadow}}>
@@ -1090,7 +1173,7 @@ function App(){
           </>)}
           <input type="password" placeholder="Mot de passe" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} onKeyDown={e=>e.key==="Enter"&&authMode==="login"&&handleLogin()} style={{background:T.inputBg,border:`1px solid ${T.inputBd}`,borderRadius:12,padding:"13px",color:T.text}}/>
           {authMode==="register"&&<input type="password" placeholder="Confirmer le mot de passe" value={authConfirm} onChange={e=>setAuthConfirm(e.target.value)} style={{background:T.inputBg,border:`1px solid ${T.inputBd}`,borderRadius:12,padding:"13px",color:T.text}}/>}
-          {authError&&<div style={{fontSize:12,color:T.red,textAlign:"center",padding:"6px",background:T.btnRed.bg,borderRadius:8}}>{authError}</div>}
+          {authError&&<div style={{fontSize:13,color:T.red,textAlign:"center",padding:"6px",background:T.btnRed.bg,borderRadius:8}}>{authError}</div>}
           <button onClick={authMode==="register"?handleRegister:handleLogin} disabled={authLoading} style={{background:T.accent,border:"none",borderRadius:14,padding:"15px",fontWeight:800,fontSize:15,color:T.bg,opacity:authLoading?.6:1}}>{authLoading?"Chargement...":(authMode==="register"?"Créer le commerce":"Se connecter")}</button>
         </div>
       </div>
