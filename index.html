@@ -134,7 +134,7 @@ try {
 } catch(e) { console.warn(e); }
 
 // UID Firebase Auth du développeur (identifiant public, pas un secret)
-const DEV_UID = "COLLEZ_VOTRE_UID_ICI";
+const DEV_UID = "pQb6B2k17wM8DgRC9u5mfz6EQeT2";
 async function hashPin(pin,salt){
   salt=salt||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
   const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]);
